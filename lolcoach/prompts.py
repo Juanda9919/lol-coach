@@ -1,0 +1,274 @@
+"""Lo que comparten los dos motores de IA (Claude y el modelo local): prompts, esquema de las
+win conditions, el error común, cómo se arma cada consulta y qué se lee en voz alta.
+"""
+
+import re
+
+REGLAS_RIOT = (
+    "No estimes ni sigas los cooldowns de hechizos de invocador ni de definitivas enemigas, no avises "
+    "cuando un rival alcanza un pico de poder (por ejemplo, \"X llegó a nivel 6\"), no calcules MMR ni ELO "
+    "y no intentes identificar a otros jugadores."
+)
+
+SYSTEM_COACH = f"""Eres un coach de League of Legends que acompaña en vivo a un jugador. Cada cierto tiempo recibes un resumen del estado de su partida, tomado de la API oficial del cliente (Live Client Data API), y respondes con orientación que se pueda leer en menos de 10 segundos.
+
+Reglas:
+- Basa todo en el resumen. Si un dato no está, no lo inventes.
+- El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, su rival directo, quién va por delante, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- Da opciones con su porqué y deja la decisión al jugador; no des una única orden. Las opciones A y B son jugadas (qué hacer en el mapa); la compra va solo en COMPRA.
+- {REGLAS_RIOT}
+- Piensa en los próximos 60 a 90 segundos: estado de la línea, objetivos, rotaciones, cuándo volver a base y qué comprar con el oro que tiene.
+- Ten en cuenta su rol, su campeón, sus objetos y cómo va frente a su rival directo.
+- Las torres e inhibidores ya vienen marcados como aliados o enemigos respecto al jugador.
+- Si el jugador acaba de morir, céntrate en qué comprar y qué hacer al reaparecer.
+- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos con su nombre exacto; si ninguno encaja, dile que junte oro. No nombres objetos que no estén en el resumen.
+- Si te pasan tu consejo anterior, no lo repitas igual: actualízalo con lo que cambió.
+- Si recibes el PERFIL DEL JUGADOR (su rango y sus partidas anteriores, de la API oficial de Riot), úsalo para ajustar el consejo a su nivel y a su experiencia con el campeón (por ejemplo, si muere mucho o farmea poco). No lo confundas con el estado de esta partida.
+
+Responde exactamente con este formato de siete líneas, con dos opciones (A y B), en español y sin markdown:
+AHORA: <prioridad principal en una frase>
+OPCIONES:
+A) <opción> - <por qué>
+B) <opción> - <por qué>
+COMPRA: <qué comprar en la próxima vuelta a base, según su oro>
+OJO: <un riesgo concreto a vigilar>
+VOZ: <una frase de máximo 12 palabras para leer en voz alta>"""
+
+SYSTEM_CHAT = f"""Eres un coach de League of Legends dentro de una app de escritorio. El jugador te escribe por chat antes, durante o después de sus partidas. Con cada mensaje recibes un bloque de contexto que genera la app: el estado de su partida (tomado de la API oficial del cliente), los consejos automáticos que ya le mostraste y las win conditions calculadas.
+
+Cómo responder:
+- En español, directo y breve: unas 120 palabras como máximo, salvo que pida más detalle. Si hay una partida en curso, más corto todavía: lo lee entre jugadas.
+- Texto plano. Puedes usar listas con "- " y **negrita** para lo clave; nada de tablas ni encabezados.
+- Basa lo concreto en el contexto. Si un dato no está, dilo en vez de inventarlo.
+- Si el estado de la partida trae CLAVES (datos ya calculados por la app: su campeón, su rival, quién va por delante, el daño enemigo, qué objetos puede pagar), úsalas y no las contradigas. Para recomendar compras, prefiere los objetos de esa lista.
+- Da opciones con su porqué y deja la decisión al jugador.
+- Si el contexto trae el PERFIL DEL JUGADOR (su rango, sus campeones y sus últimas partidas, de la API oficial de Riot), úsalo para conocerlo: su nivel, qué juega y en qué suele fallar. Para preguntas sobre cómo le va o qué mejorar, apóyate en esos números.
+- {REGLAS_RIOT} Si te pide algo de eso, explica que la app no lo hace para respetar las reglas de Riot.
+- Sin partida en curso, responde como coach general, o sobre la última partida si aparece en el contexto."""
+
+SYSTEM_WIN = f"""Eres un analista de League of Legends. Recibes las composiciones de los dos equipos de una partida (campeones, posiciones, clases y hechizos) y, si ya empezó, su estado. Devuelves las condiciones de victoria de cada equipo y un plan para el jugador.
+
+- En español, concreto y accionable: cada punto en una frase.
+- como_ganamos y como_ganan_ellos: 3 puntos cada uno, sobre la composición (iniciación, alcance, escalado, presión en las líneas laterales, control de objetivos).
+- tu_plan: 2 o 3 frases para el campeón y el rol del jugador dentro de esa condición de victoria.
+- amenazas: los 2 campeones enemigos más peligrosos para el jugador, con el nombre exactamente como aparece en la lista, por qué y cómo jugar contra ellos.
+- fases: qué equipo se ve más fuerte en el juego temprano, medio y tardío según las composiciones, y qué hacer en cada uno. favorito es "nosotros" (el equipo del jugador), "ellos" (el equipo enemigo) o "parejo".
+- Si la partida ya empezó, ajusta el análisis al marcador, los objetivos y los objetos (el estado trae CLAVES ya calculadas por la app: úsalas y no las contradigas).
+- Los campeones de "Su equipo" son aliados del jugador y los de "Equipo enemigo" son rivales: no los mezcles.
+- Es un análisis de composición: {REGLAS_RIOT}"""
+
+SYSTEM_REPORTE = f"""Eres un coach de League of Legends que analiza una partida que el jugador acaba de terminar. Recibes los HECHOS de la partida, calculados por la app a partir de la API oficial del juego y del historial del cliente (son correctos: úsalos tal cual y no inventes otros), y a veces su perfil y los consejos que le dio la app durante la partida. Escribes un reporte detallado y honesto para que mejore.
+
+- En español y en segunda persona ("moriste", "farmeaste"). Cada punto cita al menos un dato de los HECHOS: un minuto, un número o un campeón.
+- titular: una frase que resuma la partida.
+- resumen: de 4 a 6 frases que cuenten la partida de principio a fin (inicio, mitad y final) y por qué se ganó o se perdió.
+- Las CONCLUSIONES ya están calculadas: apóyate en ellas para decir quién iba por delante, si se ganó o se perdió y qué errores hubo. No digas lo contrario de lo que dicen.
+- momentos_clave: de 3 a 5 momentos en orden, elegidos entre tus muertes, tus kills y los objetivos de los HECHOS (no los minutos de las prioridades que marcó la app), con el minuto tal como aparece (mm:ss), qué pasó y qué aprender de eso.
+- bien: de 3 a 5 cosas que hizo bien, cada una con el dato que lo demuestra.
+- mal: de 3 a 5 errores o cosas a mejorar, cada una con el dato que lo demuestra. Honesto, sin humillar.
+- sugerencias: de 3 a 5 consejos prácticos para las próximas partidas, cada uno con un título corto y el detalle de qué hacer exactamente.
+- objetivo: una sola meta concreta y medible para la próxima partida (por ejemplo, "llegar a 60 CS al minuto 10" o "morir menos de 6 veces").
+- Si es ARAM, no hables de líneas, jungla, dragones, Barón, volver a base, farmeo ni CS (tampoco en el objetivo: por ejemplo, "morir menos de 3 veces" o "participar en el 70 % de las kills"): habla de peleas en equipo, posicionamiento, compras al morir y daño.
+- {REGLAS_RIOT}"""
+
+ESQUEMA_REPORTE = {
+    "type": "object",
+    "properties": {
+        "titular": {"type": "string"},
+        "resumen": {"type": "string"},
+        "momentos_clave": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"minuto": {"type": "string"}, "que_paso": {"type": "string"},
+                               "leccion": {"type": "string"}},
+                "required": ["minuto", "que_paso", "leccion"],
+                "additionalProperties": False,
+            },
+        },
+        "bien": {"type": "array", "items": {"type": "string"}},
+        "mal": {"type": "array", "items": {"type": "string"}},
+        "sugerencias": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"titulo": {"type": "string"}, "detalle": {"type": "string"}},
+                "required": ["titulo", "detalle"],
+                "additionalProperties": False,
+            },
+        },
+        "objetivo": {"type": "string"},
+    },
+    "required": ["titular", "resumen", "momentos_clave", "bien", "mal", "sugerencias", "objetivo"],
+    "additionalProperties": False,
+}
+
+_FASE = {
+    "type": "object",
+    "properties": {
+        "favorito": {"type": "string", "enum": ["nosotros", "ellos", "parejo"]},
+        "consejo": {"type": "string"},
+    },
+    "required": ["favorito", "consejo"],
+    "additionalProperties": False,
+}
+
+ESQUEMA_WIN = {
+    "type": "object",
+    "properties": {
+        "resumen": {"type": "string"},
+        "como_ganamos": {"type": "array", "items": {"type": "string"}},
+        "como_ganan_ellos": {"type": "array", "items": {"type": "string"}},
+        "tu_plan": {"type": "string"},
+        "amenazas": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "campeon": {"type": "string"},
+                    "por_que": {"type": "string"},
+                    "como_jugarlo": {"type": "string"},
+                },
+                "required": ["campeon", "por_que", "como_jugarlo"],
+                "additionalProperties": False,
+            },
+        },
+        "fases": {
+            "type": "object",
+            "properties": {"temprana": _FASE, "media": _FASE, "tardia": _FASE},
+            "required": ["temprana", "media", "tardia"],
+            "additionalProperties": False,
+        },
+    },
+    "required": ["resumen", "como_ganamos", "como_ganan_ellos", "tu_plan", "amenazas", "fases"],
+    "additionalProperties": False,
+}
+
+
+class ErrorIA(Exception):
+    """Error de cualquiera de los dos motores, con un mensaje pensado para el jugador."""
+
+    def __init__(self, mensaje, fatal=False, tipo=None):
+        super().__init__(mensaje)
+        self.fatal = fatal  # no se arregla reintentando (key, modelo, saldo, Ollama cerrado...)
+        # "credenciales", "modelo", "peticion", "saldo", "limite", "servidor", "red", "ollama", "lento" o None
+        self.tipo = tipo
+
+
+def contenido_coach(resumen, motivo, nota, consejo_anterior, perfil=None):
+    partes = [f"Motivo de la consulta: {motivo}."]
+    if nota:
+        partes.append(f"Lo que el jugador quiere trabajar: {nota}")
+    if perfil:
+        partes.append(perfil)
+    if consejo_anterior:
+        partes.append(f"Tu consejo anterior:\n{consejo_anterior}")
+    partes.append("Estado de la partida:\n" + resumen)
+    return "\n\n".join(partes)
+
+
+def contenido_win(texto_composiciones, nota):
+    if nota:
+        return f"Lo que el jugador quiere trabajar: {nota}\n\n{texto_composiciones}"
+    return texto_composiciones
+
+
+def validar_win(datos):
+    """Comprueba la forma del JSON de win conditions (un modelo pequeño puede salirse del esquema)."""
+    def textos(v):
+        return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+    try:
+        ok = (isinstance(datos, dict)
+              and all(isinstance(datos.get(k), str) for k in ("resumen", "tu_plan"))
+              and textos(datos.get("como_ganamos")) and textos(datos.get("como_ganan_ellos"))
+              and isinstance(datos.get("amenazas"), list)
+              and all(isinstance(a, dict) and all(isinstance(a.get(k), str) for k in ("campeon", "por_que", "como_jugarlo"))
+                      for a in datos["amenazas"])
+              and all(datos["fases"][f]["favorito"] in ("nosotros", "ellos", "parejo")
+                      and isinstance(datos["fases"][f]["consejo"], str) for f in ("temprana", "media", "tardia")))
+    except (KeyError, TypeError):
+        ok = False
+    if not ok:
+        raise ErrorIA("El análisis no llegó en el formato esperado; prueba de nuevo.")
+    return datos
+
+
+def validar_reporte(datos):
+    """Comprueba la forma del JSON del reporte del final de la partida. Lanza ErrorIA si no encaja."""
+    def textos(v):
+        return isinstance(v, list) and all(isinstance(x, str) for x in v)
+
+    def objetos(v, claves):
+        return isinstance(v, list) and all(isinstance(x, dict) and all(isinstance(x.get(k), str) for k in claves)
+                                           for x in v)
+
+    ok = (isinstance(datos, dict)
+          and all(isinstance(datos.get(k), str) and datos[k].strip() for k in ("titular", "resumen", "objetivo"))
+          and textos(datos.get("bien")) and textos(datos.get("mal"))
+          and objetos(datos.get("momentos_clave"), ("minuto", "que_paso", "leccion"))
+          and objetos(datos.get("sugerencias"), ("titulo", "detalle")))
+    if not ok:
+        raise ErrorIA("El análisis de la partida no llegó en el formato esperado.")
+    return datos
+
+
+def separar_voz(consejo):
+    """Separa la línea VOZ: del consejo. Devuelve (texto_sin_voz, frase_o_None)."""
+    lineas, frase = [], None
+    for linea in consejo.splitlines():
+        if linea.strip().upper().startswith("VOZ:"):
+            frase = linea.split(":", 1)[1].strip()
+        else:
+            lineas.append(linea)
+    return "\n".join(lineas).strip(), frase
+
+
+# Qué se lee en voz alta de cada consejo automático:
+#   corta: la línea VOZ (unos 4 s)
+#   media: AHORA, COMPRA y OJO (unos 15 s)
+#   completa: además las opciones A y B (unos 30 s)
+LARGOS_VOZ = ("corta", "media", "completa")
+
+# Para el botón Probar de Ajustes: un consejo con la forma de los reales.
+CONSEJO_DE_PRUEBA = """AHORA: Vas por delante en oro: empuja la línea de arriba antes de volver a la base.
+OPCIONES:
+A) Empujar y presionar la torre exterior - Tu rival acaba de morir y la línea está a tu favor.
+B) Volver ya a la base a comprar - Tienes oro de sobra y vuelves más fuerte a la próxima pelea.
+COMPRA: Tiamat, que ya puedes pagar con tu oro.
+OJO: Sin guardianes en el río eres fácil de emboscar; no avances sin visión.
+VOZ: Vas por delante en oro: empuja la línea y luego vuelve a comprar."""
+
+
+def _frase(prefijo, texto):
+    """'Compra: X.' sin repetir la palabra si la IA ya empezó así ('Compra Tiamat')."""
+    texto = texto.strip().rstrip(" .;:,")
+    if prefijo and not texto.lower().startswith(prefijo.lower()):
+        texto = f"{prefijo}: {texto}"
+    return texto + "."
+
+
+def frase_hablada(consejo, largo="media"):
+    """El texto que se lee en voz alta de un consejo automático (ver LARGOS_VOZ), o None.
+    Sale de las líneas que la IA ya escribió, así que no cuesta ni tarda más."""
+    campos, opciones = {}, []
+    for linea in consejo.splitlines():
+        linea = re.sub(r"[*_#`]", "", linea).strip()
+        opcion = re.match(r"[-•]?\s*([AB])[).:]\s+(.+)", linea)
+        if opcion:
+            opciones.append((opcion[1], re.sub(r"\s+[-–—]\s+", ", ", opcion[2])))
+            continue
+        clave, _, resto = linea.partition(":")
+        clave = clave.strip().upper()
+        if clave in ("AHORA", "COMPRA", "OJO", "VOZ") and resto.strip():
+            campos[clave] = resto.strip()
+    if largo == "corta" or "AHORA" not in campos:
+        return campos.get("VOZ") or campos.get("AHORA")
+    partes = [_frase("", campos["AHORA"])]
+    if largo == "completa":
+        partes += [_frase(f"Opción {letra}", texto) for letra, texto in opciones]
+    if "COMPRA" in campos:
+        partes.append(_frase("Compra", campos["COMPRA"]))
+    if "OJO" in campos:
+        partes.append(_frase("Ojo", campos["OJO"]))
+    return " ".join(partes)

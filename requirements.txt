@@ -1,0 +1,4 @@
+anthropic>=2.16,<3
+pywebview>=6.2,<7
+keyring>=25,<26
+piper-tts>=1.8,<2

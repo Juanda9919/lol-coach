@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+partidas/
+# Ajustes locales (incluye tu correo), tu perfil de Riot, caché de Data Dragon, voces, datos del parche y el log
+datos/
+# Los JSON del juego incluyen los Riot ID de los jugadores de la partida
+allgamedata*.json
+# Claves y secretos: la app los guarda en el Administrador de credenciales de Windows, nunca en archivos
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+secrets*
+credenciales*
+# Logs, accesos directos y archivos del sistema o del editor
+*.log
+*.log.*
+*.lnk
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/

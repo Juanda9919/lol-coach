@@ -1,0 +1,1006 @@
+{
+  "_nota": "Partida inventada para probar LoL Coach. No corresponde a ningún jugador real.",
+  "activePlayer": {
+    "abilities": {
+      "Passive": {
+        "displayName": "Hemorragia"
+      },
+      "Q": {
+        "abilityLevel": 5,
+        "displayName": "Diezmar"
+      },
+      "W": {
+        "abilityLevel": 2,
+        "displayName": "Golpe mutilador"
+      },
+      "E": {
+        "abilityLevel": 3,
+        "displayName": "Aprehender"
+      },
+      "R": {
+        "abilityLevel": 2,
+        "displayName": "Guillotina noxiana"
+      }
+    },
+    "championStats": {
+      "abilityPower": 0.0,
+      "armor": 128.4,
+      "attackDamage": 198.6,
+      "attackSpeed": 0.81,
+      "currentHealth": 1260.0,
+      "maxHealth": 2140.0,
+      "magicResist": 62.3,
+      "moveSpeed": 385.0,
+      "resourceMax": 0.0,
+      "resourceType": "NONE",
+      "resourceValue": 0.0
+    },
+    "currentGold": 1375.6,
+    "fullRunes": {
+      "keystone": {
+        "displayName": "Conquistador"
+      }
+    },
+    "level": 13,
+    "riotId": "Ejemplo#EJ1",
+    "riotIdGameName": "Ejemplo",
+    "riotIdTagLine": "EJ1",
+    "summonerName": "Ejemplo#EJ1",
+    "teamRelativeColors": true
+  },
+  "allPlayers": [
+    {
+      "championName": "Darius",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de acero reforzado",
+          "itemID": 3047,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3047_Description",
+          "rawDisplayName": "Item_3047_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Cuchilla negra",
+          "itemID": 3071,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3071_Description",
+          "rawDisplayName": "Item_3071_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Rompeataduras",
+          "itemID": 6631,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_6631_Description",
+          "rawDisplayName": "Item_6631_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Cinturón del gigante",
+          "itemID": 1011,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_1011_Description",
+          "rawDisplayName": "Item_1011_Name",
+          "slot": 3
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Amuleto de centinela",
+          "itemID": 3340,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3340_Description",
+          "rawDisplayName": "Item_3340_Name",
+          "slot": 6
+        }
+      ],
+      "level": 13,
+      "position": "TOP",
+      "rawChampionName": "game_character_displayname_Darius",
+      "respawnTimer": 0.0,
+      "riotId": "Ejemplo#EJ1",
+      "riotIdGameName": "Ejemplo",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Conquistador"
+        }
+      },
+      "scores": {
+        "assists": 3,
+        "creepScore": 142,
+        "deaths": 2,
+        "kills": 5,
+        "wardScore": 11.4
+      },
+      "skinID": 0,
+      "summonerName": "Ejemplo#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Teleportar"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Lee Sin",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Eclipse",
+          "itemID": 6692,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_6692_Description",
+          "rawDisplayName": "Item_6692_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas jonias de la lucidez",
+          "itemID": 3158,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3158_Description",
+          "rawDisplayName": "Item_3158_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Espada larga",
+          "itemID": 1036,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_1036_Description",
+          "rawDisplayName": "Item_1036_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Lente del oráculo",
+          "itemID": 3364,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3364_Description",
+          "rawDisplayName": "Item_3364_Name",
+          "slot": 6
+        }
+      ],
+      "level": 12,
+      "position": "JUNGLE",
+      "rawChampionName": "game_character_displayname_LeeSin",
+      "respawnTimer": 0.0,
+      "riotId": "AliadoJungla#EJ1",
+      "riotIdGameName": "AliadoJungla",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Conquistador"
+        }
+      },
+      "scores": {
+        "assists": 8,
+        "creepScore": 118,
+        "deaths": 3,
+        "kills": 4,
+        "wardScore": 22.8
+      },
+      "skinID": 0,
+      "summonerName": "AliadoJungla#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Aplastar"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Ahri",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Compañero de Luden",
+          "itemID": 6655,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_6655_Description",
+          "rawDisplayName": "Item_6655_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de hechicero",
+          "itemID": 3020,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3020_Description",
+          "rawDisplayName": "Item_3020_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Sello oscuro",
+          "itemID": 1082,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_1082_Description",
+          "rawDisplayName": "Item_1082_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Amuleto de centinela",
+          "itemID": 3340,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3340_Description",
+          "rawDisplayName": "Item_3340_Name",
+          "slot": 6
+        }
+      ],
+      "level": 13,
+      "position": "MIDDLE",
+      "rawChampionName": "game_character_displayname_Ahri",
+      "respawnTimer": 0.0,
+      "riotId": "AliadoMid#EJ1",
+      "riotIdGameName": "AliadoMid",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Electrocutar"
+        }
+      },
+      "scores": {
+        "assists": 5,
+        "creepScore": 165,
+        "deaths": 2,
+        "kills": 6,
+        "wardScore": 14.1
+      },
+      "skinID": 0,
+      "summonerName": "AliadoMid#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Prender"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Jinx",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Asesino de krakens",
+          "itemID": 6672,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_6672_Description",
+          "rawDisplayName": "Item_6672_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Grebas de berserker",
+          "itemID": 3006,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3006_Description",
+          "rawDisplayName": "Item_3006_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Capa de agilidad",
+          "itemID": 1018,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_1018_Description",
+          "rawDisplayName": "Item_1018_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Amuleto de centinela",
+          "itemID": 3340,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3340_Description",
+          "rawDisplayName": "Item_3340_Name",
+          "slot": 6
+        }
+      ],
+      "level": 11,
+      "position": "BOTTOM",
+      "rawChampionName": "game_character_displayname_Jinx",
+      "respawnTimer": 0.0,
+      "riotId": "AliadoADC#EJ1",
+      "riotIdGameName": "AliadoADC",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Ritmo letal"
+        }
+      },
+      "scores": {
+        "assists": 4,
+        "creepScore": 150,
+        "deaths": 3,
+        "kills": 2,
+        "wardScore": 9.6
+      },
+      "skinID": 0,
+      "summonerName": "AliadoADC#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Curar"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Thresh",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Relicario de los solari de hierro",
+          "itemID": 3190,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3190_Description",
+          "rawDisplayName": "Item_3190_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de movilidad",
+          "itemID": 3117,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3117_Description",
+          "rawDisplayName": "Item_3117_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": true,
+          "count": 2,
+          "displayName": "Guardián de control",
+          "itemID": 2055,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_2055_Description",
+          "rawDisplayName": "Item_2055_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Lente del oráculo",
+          "itemID": 3364,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3364_Description",
+          "rawDisplayName": "Item_3364_Name",
+          "slot": 6
+        }
+      ],
+      "level": 10,
+      "position": "UTILITY",
+      "rawChampionName": "game_character_displayname_Thresh",
+      "respawnTimer": 0.0,
+      "riotId": "AliadoSoporte#EJ1",
+      "riotIdGameName": "AliadoSoporte",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Resguardo del guardián"
+        }
+      },
+      "scores": {
+        "assists": 12,
+        "creepScore": 24,
+        "deaths": 1,
+        "kills": 0,
+        "wardScore": 41.5
+      },
+      "skinID": 0,
+      "summonerName": "AliadoSoporte#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Extenuación"
+        }
+      },
+      "team": "ORDER"
+    },
+    {
+      "championName": "Garen",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Fuerza de la Trinidad",
+          "itemID": 3078,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3078_Description",
+          "rawDisplayName": "Item_3078_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de mercurio",
+          "itemID": 3111,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3111_Description",
+          "rawDisplayName": "Item_3111_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Escudo de Doran",
+          "itemID": 1054,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_1054_Description",
+          "rawDisplayName": "Item_1054_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Amuleto de centinela",
+          "itemID": 3340,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3340_Description",
+          "rawDisplayName": "Item_3340_Name",
+          "slot": 6
+        }
+      ],
+      "level": 12,
+      "position": "TOP",
+      "rawChampionName": "game_character_displayname_Garen",
+      "respawnTimer": 0.0,
+      "riotId": "RivalTop#EJ1",
+      "riotIdGameName": "RivalTop",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Conquistador"
+        }
+      },
+      "scores": {
+        "assists": 1,
+        "creepScore": 128,
+        "deaths": 4,
+        "kills": 2,
+        "wardScore": 8.2
+      },
+      "skinID": 0,
+      "summonerName": "RivalTop#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Teleportar"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Viego",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Espadón del rey arruinado",
+          "itemID": 3153,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3153_Description",
+          "rawDisplayName": "Item_3153_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Grebas de berserker",
+          "itemID": 3006,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3006_Description",
+          "rawDisplayName": "Item_3006_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Lente del oráculo",
+          "itemID": 3364,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3364_Description",
+          "rawDisplayName": "Item_3364_Name",
+          "slot": 6
+        }
+      ],
+      "level": 12,
+      "position": "JUNGLE",
+      "rawChampionName": "game_character_displayname_Viego",
+      "respawnTimer": 0.0,
+      "riotId": "RivalJungla#EJ1",
+      "riotIdGameName": "RivalJungla",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Conquistador"
+        }
+      },
+      "scores": {
+        "assists": 5,
+        "creepScore": 110,
+        "deaths": 4,
+        "kills": 3,
+        "wardScore": 18.9
+      },
+      "skinID": 0,
+      "summonerName": "RivalJungla#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Aplastar"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Syndra",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Tormento de Liandry",
+          "itemID": 6653,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_6653_Description",
+          "rawDisplayName": "Item_6653_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de hechicero",
+          "itemID": 3020,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3020_Description",
+          "rawDisplayName": "Item_3020_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Amuleto de centinela",
+          "itemID": 3340,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3340_Description",
+          "rawDisplayName": "Item_3340_Name",
+          "slot": 6
+        }
+      ],
+      "level": 12,
+      "position": "MIDDLE",
+      "rawChampionName": "game_character_displayname_Syndra",
+      "respawnTimer": 0.0,
+      "riotId": "RivalMid#EJ1",
+      "riotIdGameName": "RivalMid",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Electrocutar"
+        }
+      },
+      "scores": {
+        "assists": 2,
+        "creepScore": 150,
+        "deaths": 3,
+        "kills": 3,
+        "wardScore": 12.0
+      },
+      "skinID": 0,
+      "summonerName": "RivalMid#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Prender"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Caitlyn",
+      "isBot": false,
+      "isDead": true,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Filo infinito",
+          "itemID": 3031,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3031_Description",
+          "rawDisplayName": "Item_3031_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Grebas de berserker",
+          "itemID": 3006,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3006_Description",
+          "rawDisplayName": "Item_3006_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Alteración lejana",
+          "itemID": 3363,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3363_Description",
+          "rawDisplayName": "Item_3363_Name",
+          "slot": 6
+        }
+      ],
+      "level": 11,
+      "position": "BOTTOM",
+      "rawChampionName": "game_character_displayname_Caitlyn",
+      "respawnTimer": 14.2,
+      "riotId": "RivalADC#EJ1",
+      "riotIdGameName": "RivalADC",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Ritmo letal"
+        }
+      },
+      "scores": {
+        "assists": 3,
+        "creepScore": 160,
+        "deaths": 3,
+        "kills": 3,
+        "wardScore": 10.5
+      },
+      "skinID": 0,
+      "summonerName": "RivalADC#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Curar"
+        }
+      },
+      "team": "CHAOS"
+    },
+    {
+      "championName": "Leona",
+      "isBot": false,
+      "isDead": false,
+      "items": [
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Égida de fuego solar",
+          "itemID": 3068,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3068_Description",
+          "rawDisplayName": "Item_3068_Name",
+          "slot": 0
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Botas de mercurio",
+          "itemID": 3111,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3111_Description",
+          "rawDisplayName": "Item_3111_Name",
+          "slot": 1
+        },
+        {
+          "canUse": false,
+          "consumable": true,
+          "count": 1,
+          "displayName": "Guardián de control",
+          "itemID": 2055,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_2055_Description",
+          "rawDisplayName": "Item_2055_Name",
+          "slot": 2
+        },
+        {
+          "canUse": false,
+          "consumable": false,
+          "count": 1,
+          "displayName": "Lente del oráculo",
+          "itemID": 3364,
+          "price": 0,
+          "rawDescription": "GeneratedTip_Item_3364_Description",
+          "rawDisplayName": "Item_3364_Name",
+          "slot": 6
+        }
+      ],
+      "level": 10,
+      "position": "UTILITY",
+      "rawChampionName": "game_character_displayname_Leona",
+      "respawnTimer": 0.0,
+      "riotId": "RivalSoporte#EJ1",
+      "riotIdGameName": "RivalSoporte",
+      "riotIdTagLine": "EJ1",
+      "runes": {
+        "keystone": {
+          "displayName": "Reverberación"
+        }
+      },
+      "scores": {
+        "assists": 7,
+        "creepScore": 30,
+        "deaths": 3,
+        "kills": 0,
+        "wardScore": 35.0
+      },
+      "skinID": 0,
+      "summonerName": "RivalSoporte#EJ1",
+      "summonerSpells": {
+        "summonerSpellOne": {
+          "displayName": "Destello"
+        },
+        "summonerSpellTwo": {
+          "displayName": "Prender"
+        }
+      },
+      "team": "CHAOS"
+    }
+  ],
+  "events": {
+    "Events": [
+      {
+        "EventName": "GameStart",
+        "EventTime": 0.03,
+        "EventID": 0
+      },
+      {
+        "EventName": "MinionsSpawning",
+        "EventTime": 65.0,
+        "EventID": 1
+      },
+      {
+        "EventName": "FirstBlood",
+        "EventTime": 222.4,
+        "Recipient": "AliadoMid#EJ1",
+        "EventID": 2
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 222.4,
+        "KillerName": "AliadoMid#EJ1",
+        "VictimName": "RivalMid#EJ1",
+        "Assisters": [],
+        "EventID": 3
+      },
+      {
+        "EventName": "HordeKill",
+        "EventTime": 352.0,
+        "KillerName": "AliadoJungla#EJ1",
+        "Assisters": [],
+        "EventID": 4
+      },
+      {
+        "EventName": "HordeKill",
+        "EventTime": 355.5,
+        "KillerName": "AliadoJungla#EJ1",
+        "Assisters": [],
+        "EventID": 5
+      },
+      {
+        "EventName": "HordeKill",
+        "EventTime": 359.1,
+        "KillerName": "AliadoJungla#EJ1",
+        "Assisters": [],
+        "EventID": 6
+      },
+      {
+        "EventName": "DragonKill",
+        "EventTime": 371.0,
+        "DragonType": "Fire",
+        "Stolen": "False",
+        "KillerName": "AliadoJungla#EJ1",
+        "Assisters": [],
+        "EventID": 7
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 402.7,
+        "KillerName": "Ejemplo#EJ1",
+        "VictimName": "RivalTop#EJ1",
+        "Assisters": [
+          "AliadoJungla#EJ1"
+        ],
+        "EventID": 8
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 545.0,
+        "KillerName": "RivalJungla#EJ1",
+        "VictimName": "AliadoADC#EJ1",
+        "Assisters": [
+          "RivalSoporte#EJ1"
+        ],
+        "EventID": 9
+      },
+      {
+        "EventName": "DragonKill",
+        "EventTime": 700.2,
+        "DragonType": "Water",
+        "Stolen": "False",
+        "KillerName": "RivalJungla#EJ1",
+        "Assisters": [],
+        "EventID": 10
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 760.9,
+        "KillerName": "Ejemplo#EJ1",
+        "VictimName": "RivalTop#EJ1",
+        "Assisters": [],
+        "EventID": 11
+      },
+      {
+        "EventName": "TurretKilled",
+        "EventTime": 800.4,
+        "TurretKilled": "Turret_T2_L_03_A",
+        "KillerName": "Ejemplo#EJ1",
+        "Assisters": [],
+        "EventID": 12
+      },
+      {
+        "EventName": "HeraldKill",
+        "EventTime": 870.0,
+        "KillerName": "RivalJungla#EJ1",
+        "Assisters": [],
+        "Stolen": "False",
+        "EventID": 13
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 905.6,
+        "KillerName": "RivalMid#EJ1",
+        "VictimName": "AliadoMid#EJ1",
+        "Assisters": [
+          "RivalJungla#EJ1"
+        ],
+        "EventID": 14
+      },
+      {
+        "EventName": "TurretKilled",
+        "EventTime": 910.0,
+        "TurretKilled": "Turret_T1_C_05_A",
+        "KillerName": "RivalJungla#EJ1",
+        "Assisters": [],
+        "EventID": 15
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 1012.3,
+        "KillerName": "AliadoADC#EJ1",
+        "VictimName": "RivalSoporte#EJ1",
+        "Assisters": [
+          "AliadoSoporte#EJ1"
+        ],
+        "EventID": 16
+      },
+      {
+        "EventName": "DragonKill",
+        "EventTime": 1040.8,
+        "DragonType": "Earth",
+        "Stolen": "False",
+        "KillerName": "AliadoJungla#EJ1",
+        "Assisters": [],
+        "EventID": 17
+      },
+      {
+        "EventName": "ChampionKill",
+        "EventTime": 1098.1,
+        "KillerName": "AliadoJungla#EJ1",
+        "VictimName": "RivalADC#EJ1",
+        "Assisters": [
+          "Ejemplo#EJ1"
+        ],
+        "EventID": 18
+      }
+    ]
+  },
+  "gameData": {
+    "gameMode": "CLASSIC",
+    "gameTime": 1112.4,
+    "mapName": "Map11",
+    "mapNumber": 11,
+    "mapTerrain": "Default"
+  }
+}
