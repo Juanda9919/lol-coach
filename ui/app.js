@@ -1553,19 +1553,19 @@
     if (!esLocal()) {
       if (!S.apiKey.origen) {
         agregarAviso("Para chatear y recibir consejos con Claude necesito tu API key de Anthropic, o puedes usar la IA local gratuita. Las estadísticas funcionan sin ninguna.", "error",
-          { texto: "Configurarlo", fn: abrirAjustes });
+          { texto: "Configurarlo", fn: () => abrirAjustes("ia") });
       }
       return;
     }
     S.local = await api().estado_local();
     const m = S.ajustes.modelo_local;
-    if (!S.local.ok) agregarAviso(S.local.error + " Las estadísticas funcionan sin él.", "error", { texto: "Configurarlo", fn: abrirAjustes });
-    else if (!modeloInstalado(m)) agregarAviso(`Ollama está abierto, pero falta descargar el modelo ${m} (una sola vez).`, "error", { texto: "Descargarlo", fn: abrirAjustes });
+    if (!S.local.ok) agregarAviso(S.local.error + " Las estadísticas funcionan sin él.", "error", { texto: "Configurarlo", fn: () => abrirAjustes("ia") });
+    else if (!modeloInstalado(m)) agregarAviso(`Ollama está abierto, pero falta descargar el modelo ${m} (una sola vez).`, "error", { texto: "Descargarlo", fn: () => abrirAjustes("ia") });
   }
 
   const esLocal = () => S.ajustes && S.ajustes.proveedor === "local";
   const accionAjustes = (texto) => (/API key|Ollama|ollama pull|modelo local|descargar el modelo/i.test(texto)
-    ? { texto: "Abrir Ajustes", fn: abrirAjustes } : null);
+    ? { texto: "Abrir Ajustes", fn: () => abrirAjustes("ia") } : null);
 
   function renderIA() {
     const b = $("#ia-actual");
@@ -1641,12 +1641,12 @@
 
   function cambiarTab(id) {
     S.tab = id;
-    for (const b of document.querySelectorAll('[role="tab"]')) {
+    for (const b of document.querySelectorAll('.pestanas [role="tab"]')) {
       const sel = b.dataset.tab === id;
       b.setAttribute("aria-selected", String(sel));
       b.tabIndex = sel ? 0 : -1;
     }
-    for (const p of document.querySelectorAll('[role="tabpanel"]')) p.hidden = p.id !== `tab-${id}`;
+    for (const p of document.querySelectorAll('.paneles > [role="tabpanel"]')) p.hidden = p.id !== `tab-${id}`;
     ocultarTooltip();
     if (id === "partida") renderPartida();
   }
@@ -1692,6 +1692,7 @@
     S.local = await api().estado_local();
     llenarModelosLocales(elegido || S.ajustes.modelo_local);
     textoEstadoLocal();
+    resumirAjustes();
   }
 
   function textoEstadoLocal() {
@@ -1789,6 +1790,86 @@
     }
   }
 
+  // ---------------------------------------------------------------- ventana de Ajustes
+  // Pestañas de la ventana. Un aviso la abre donde hace falta (FOCO_AJUSTES o el id de una pestaña); el engranaje,
+  // en la última que miraste.
+  const TABS_AJUSTES = ["ia", "coach", "voz", "historial", "parche"];
+  const FOCO_AJUSTES = { perfil: ["historial", "#aj-perfil"], reporte: ["historial", "#aj-reporte-correo"] };
+
+  function cambiarTabAjustes(id) {
+    if (!TABS_AJUSTES.includes(id)) id = "ia";
+    S.tabAjustes = id;
+    for (const b of document.querySelectorAll("#dlg-ajustes .aj-tab")) {
+      const sel = b.dataset.aj === id;
+      b.setAttribute("aria-selected", String(sel));
+      b.tabIndex = sel ? 0 : -1;
+    }
+    for (const p of document.querySelectorAll("#dlg-ajustes .aj-panel")) p.hidden = p.id !== `aj-panel-${id}`;
+    $("#aj-panel-titulo").textContent = $(`#aj-tab-${id} .aj-tab-nombre`).textContent;
+    $("#aj-panel-desc").textContent = $(`#aj-panel-${id}`).dataset.desc || "";
+    $("#dlg-ajustes .aj-paneles").scrollTop = 0;
+  }
+
+  // Lo que se guarda al pulsar Guardar; también dice si hay cambios sin guardar.
+  function valoresAjustes() {
+    return {
+      reporte: $("#aj-reporte").checked,
+      reporte_correo: $("#aj-reporte-correo").checked,
+      proveedor: proveedorElegido(),
+      modelo_local: $("#aj-modelo-local").value || S.ajustes.modelo_local,
+      modelo: $("#aj-modelo").value,
+      esfuerzo_chat: $("#aj-esfuerzo").value,
+      nota: $("#aj-nota").value,
+      coach_auto: $("#aj-coach").checked,
+      intervalo: Number($("#aj-intervalo").value),
+      voz: $("#aj-voz").checked,
+      voz_id: $("#aj-voz-id").value || S.ajustes.voz_id,
+      voz_velocidad: Number($("#aj-voz-velocidad").value) || 1,
+      voz_largo: $("#aj-voz-largo").value,
+      win_auto: $("#aj-win").checked,
+      meta_cs: Number($("#aj-meta").value) || 7,
+      perfil_cliente: $("#aj-perfil").checked,
+      parche_opgg: $("#aj-parche-opgg").checked,
+      parche_tarea: $("#aj-parche-tarea").checked,
+    };
+  }
+
+  const textoOpcion = (sel) => (sel.selectedOptions[0] ? sel.selectedOptions[0].textContent : "");
+
+  // El resumen bajo cada pestaña y el aviso de cambios sin guardar, según lo que muestra la ventana ahora.
+  function resumirAjustes() {
+    if (!S.ajustes) return;
+    $("#aj-resumen-ia").textContent = proveedorElegido() === "local"
+      ? `Local · ${$("#aj-modelo-local").value || S.ajustes.modelo_local}`
+      : `Claude · ${textoOpcion($("#aj-modelo")).replace(/ \(.*\)$/, "").replace(/^Claude /, "")}`;
+
+    const coach = $("#aj-coach").checked;
+    const seg = Number($("#aj-intervalo").value);
+    $("#aj-resumen-coach").textContent = coach
+      ? `Automático · cada ${seg >= 120 && seg % 60 === 0 ? `${seg / 60} min` : `${seg} s`}`
+      : "Solo cuando le preguntas";
+    $("#fila-intervalo").classList.toggle("apagada", !coach);
+
+    const voz = textoOpcion($("#aj-voz-id")).replace(/ \(.*\)$/, "") || "Voz";
+    const velocidad = $("#aj-voz-velocidad").value === "1" ? "" : ` · ${textoOpcion($("#aj-voz-velocidad"))}`;
+    $("#aj-resumen-voz").textContent = $("#aj-voz").checked ? voz + velocidad : "Apagada";
+
+    const historial = [];
+    if ($("#aj-perfil").checked) historial.push("Perfil");
+    if ($("#aj-reporte").checked) historial.push($("#aj-reporte-correo").checked ? "Reporte por correo" : "Reporte");
+    $("#aj-resumen-historial").textContent = historial.join(" · ") || "Apagado";
+
+    const parche = [];
+    if ($("#aj-parche-opgg").checked) parche.push("OP.GG");
+    if ($("#aj-parche-tarea").checked) parche.push("Cada día");
+    $("#aj-resumen-parche").textContent = parche.join(" · ") || "Solo las notas de Riot";
+
+    const cambiado = S.firmaAjustes != null && JSON.stringify(valoresAjustes()) !== S.firmaAjustes;
+    const pie = $("#aj-pie-estado");
+    pie.classList.toggle("cambiado", cambiado);
+    pie.textContent = cambiado ? "Hay cambios sin guardar" : "Los cambios se aplican al pulsar Guardar.";
+  }
+
   function abrirAjustes(foco) {
     const a = S.ajustes;
     $("#aj-perfil").checked = a.perfil_cliente;
@@ -1804,7 +1885,7 @@
     $("#aj-nota").value = a.nota || "";
     $("#aj-coach").checked = a.coach_auto;
     const intervalo = $("#aj-intervalo");
-    if (![...intervalo.options].some((o) => Number(o.value) === a.intervalo)) intervalo.append(h("option", { value: a.intervalo, text: `${a.intervalo} segundos` }));
+    if (![...intervalo.options].some((o) => Number(o.value) === a.intervalo)) intervalo.append(h("option", { value: a.intervalo, text: `Cada ${a.intervalo} segundos` }));
     intervalo.value = String(a.intervalo);
     $("#aj-voz").checked = a.voz;
     llenarVoces(a.voz_id);
@@ -1826,49 +1907,31 @@
     $("#aj-parche-opgg").checked = a.parche_opgg;
     $("#aj-parche-tarea").checked = a.parche_tarea;
     textoEstadoTarea();
+    // Con el engranaje (que pasa el evento del clic) se abre en la última pestaña que miraste.
+    const [tab, campo] = FOCO_AJUSTES[foco] || [typeof foco === "string" ? foco : S.tabAjustes, null];
+    cambiarTabAjustes(tab);
+    S.firmaAjustes = JSON.stringify(valoresAjustes());
+    resumirAjustes();
     $("#dlg-ajustes").showModal();
-    if (foco === "perfil") {
-      $("#grupo-perfil").scrollIntoView({ block: "center" });
-      $("#aj-perfil").focus();
-    } else if (foco === "reporte") {
-      $("#grupo-reporte").scrollIntoView({ block: "center" });
-      $("#aj-reporte-correo").focus();
-    }
+    $(campo || `#aj-tab-${S.tabAjustes}`).focus();
   }
 
   async function guardarAjustesDialogo() {
     const correoActivo = $("#aj-reporte").checked && $("#aj-reporte-correo").checked;
-    // Si escribiste el correo o la contraseña sin pulsar «Guardar correo», se guarda ahora; si falla, el diálogo
-    // sigue abierto con el motivo.
+    // Si escribiste el correo o la contraseña sin pulsar «Guardar correo», se guarda ahora; si falla, la ventana
+    // sigue abierta en esa pestaña, con el motivo.
     const correoEscrito = $("#correo-input").value.trim();
     if (correoActivo && ($("#correo-clave").value.trim() || (correoEscrito && correoEscrito !== ((S.correo && S.correo.correo) || "")))) {
       await guardarCorreo();
       if (!$("#correo-mensaje").classList.contains("ok")) {
+        cambiarTabAjustes("historial");
         $("#correo-mensaje").scrollIntoView({ block: "center" });
         return;
       }
     }
     const antes = `${S.ajustes.proveedor}|${S.ajustes.modelo_local}|${S.ajustes.modelo}`;
-    await cambiarAjuste({
-      reporte: $("#aj-reporte").checked,
-      reporte_correo: $("#aj-reporte-correo").checked,
-      proveedor: proveedorElegido(),
-      modelo_local: $("#aj-modelo-local").value || S.ajustes.modelo_local,
-      modelo: $("#aj-modelo").value,
-      esfuerzo_chat: $("#aj-esfuerzo").value,
-      nota: $("#aj-nota").value,
-      coach_auto: $("#aj-coach").checked,
-      intervalo: Number($("#aj-intervalo").value),
-      voz: $("#aj-voz").checked,
-      voz_id: $("#aj-voz-id").value || S.ajustes.voz_id,
-      voz_velocidad: Number($("#aj-voz-velocidad").value) || 1,
-      voz_largo: $("#aj-voz-largo").value,
-      win_auto: $("#aj-win").checked,
-      meta_cs: Number($("#aj-meta").value) || 7,
-      perfil_cliente: $("#aj-perfil").checked,
-      parche_opgg: $("#aj-parche-opgg").checked,
-      parche_tarea: $("#aj-parche-tarea").checked,
-    });
+    await cambiarAjuste(valoresAjustes());
+    S.firmaAjustes = null;
     $("#dlg-ajustes").close();
     S.firmas.historial = null;
     renderHistorial();
@@ -1955,10 +2018,10 @@
   }
 
   function mostrarBloqueReporte() {
-    $("#grupo-reporte .reporte-bloque").hidden = !$("#aj-reporte").checked;
-    const correoActivo = $("#aj-reporte-correo").checked;
-    for (const sel of [".correo-campos", "#grupo-reporte .fila", "#grupo-reporte .reporte-bloque .ayuda"]) $(sel).hidden = !correoActivo;
-    $("#correo-estado").hidden = !correoActivo;
+    const reporte = $("#aj-reporte").checked;
+    const correoActivo = reporte && $("#aj-reporte-correo").checked;
+    $("#reporte-bloque").hidden = !reporte;
+    $("#correo-bloque").hidden = !correoActivo;
     if (!correoActivo) mensajeCorreo("");
   }
 
@@ -2113,7 +2176,7 @@
     },
     voces(lista) {
       S.voces = lista;
-      if ($("#dlg-ajustes").open) llenarVoces();
+      if ($("#dlg-ajustes").open) { llenarVoces(); resumirAjustes(); }
     },
     win_cargando() {
       S.winCargando = true;
@@ -2209,10 +2272,10 @@
 
   // ---------------------------------------------------------------- arranque
   function conectarControles() {
-    for (const b of document.querySelectorAll('[role="tab"]')) b.addEventListener("click", () => cambiarTab(b.dataset.tab));
+    for (const b of document.querySelectorAll('.pestanas [role="tab"]')) b.addEventListener("click", () => cambiarTab(b.dataset.tab));
     $(".pestanas").addEventListener("keydown", (ev) => {
       if (ev.key !== "ArrowRight" && ev.key !== "ArrowLeft") return;
-      const tabs = [...document.querySelectorAll('[role="tab"]')];
+      const tabs = [...document.querySelectorAll('.pestanas [role="tab"]')];
       const i = tabs.findIndex((t) => t.dataset.tab === S.tab);
       const sig = tabs[(i + (ev.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
       cambiarTab(sig.dataset.tab);
@@ -2233,6 +2296,19 @@
     $("#sw-voz").addEventListener("change", (ev) => cambiarAjuste({ voz: ev.target.checked }));
     $("#btn-ajustes").addEventListener("click", abrirAjustes);
     $("#aj-cancelar").addEventListener("click", () => $("#dlg-ajustes").close());
+    $("#aj-cerrar").addEventListener("click", () => $("#dlg-ajustes").close());
+    for (const b of document.querySelectorAll("#dlg-ajustes .aj-tab")) b.addEventListener("click", () => cambiarTabAjustes(b.dataset.aj));
+    $("#dlg-ajustes .aj-tabs").addEventListener("keydown", (ev) => {
+      const tabs = [...document.querySelectorAll("#dlg-ajustes .aj-tab")];
+      const i = tabs.findIndex((b) => b.dataset.aj === S.tabAjustes);
+      const destino = { ArrowDown: i + 1, ArrowRight: i + 1, ArrowUp: i - 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[ev.key];
+      if (destino === undefined) return;
+      ev.preventDefault();
+      const sig = tabs[(destino + tabs.length) % tabs.length];
+      cambiarTabAjustes(sig.dataset.aj);
+      sig.focus();
+    });
+    for (const tipo of ["input", "change"]) $("#dlg-ajustes").addEventListener(tipo, resumirAjustes);
     // Detalle de la pestaña Parche: se cierra con Esc, con la ✕ o pulsando fuera de la ventana.
     $("#dlg-parche").addEventListener("click", (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
     $("#dlg-parche").addEventListener("close", () => { S.detalleParche = null; });
@@ -2251,7 +2327,7 @@
     $("#correo-clave").addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); guardarCorreo(); } });
     $("#correo-probar").addEventListener("click", probarCorreo);
     $("#correo-borrar").addEventListener("click", borrarCorreo);
-    $("#ia-actual").addEventListener("click", abrirAjustes);
+    $("#ia-actual").addEventListener("click", () => abrirAjustes("ia"));
 
     // Los enlaces se abren en el navegador; la ventana de la app nunca navega fuera.
     document.addEventListener("click", (ev) => {

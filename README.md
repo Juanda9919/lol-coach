@@ -108,7 +108,7 @@ siempre y cómo te va con el campeón de esta partida, y ajusta los consejos a t
 Lo ves en la pestaña **Historial**. Se vuelve a leer cada 3 minutos mientras el cliente está abierto
 (así entra la partida que acabas de terminar), al empezar cada partida y con el botón **Actualizar**.
 Con el cliente cerrado, la app muestra y usa el perfil de la última vez. Se puede apagar en
-**Ajustes → Tu perfil**.
+**Ajustes → Perfil y reportes**.
 
 Cómo funciona: mientras el cliente está abierto, deja un archivo `lockfile` en su carpeta
 (`C:\Riot Games\League of Legends`) con el puerto y una contraseña temporal de su API local. La app
@@ -172,7 +172,7 @@ tus datos, las diferencias con tu rival y los totales de cada equipo.
 2. Crea una **contraseña de aplicación** en
    [myaccount.google.com/apppasswords](https://myaccount.google.com/apppasswords). El nombre da igual
    (por ejemplo, "LoL Coach"). Google te muestra 16 letras.
-3. En **Ajustes → Reporte de la partida**, marca **Enviármelo por correo**, escribe tu correo, pega
+3. En **Ajustes → Perfil y reportes**, activa **Enviármelo por correo**, escribe tu correo, pega
    esas 16 letras y pulsa **Guardar correo**. La app inicia sesión para comprobarlas.
 4. Pulsa **Enviar correo de prueba**: te llega el reporte de tu última partida o, si todavía no hay
    ninguno, un correo corto. Si no lo ves, mira en Spam.
@@ -206,7 +206,7 @@ fuera.
 (leagueoflegends.com, en español). Riot no publica qué campeones están fuertes, así que esa lista
 viene de **OP.GG** (su servicio público, sin cuenta ni clave). A OP.GG no se le manda nada tuyo: ni tu
 nombre, ni tu cuenta, ni tus partidas, solo la pregunta "campeones por línea". Si prefieres no usarlo,
-desmarca **Mostrar los campeones fuertes en cada línea** en Ajustes y la pestaña muestra solo las
+apaga **Campeones fuertes en cada línea** en **Ajustes → Parche** y la pestaña muestra solo las
 notas de Riot.
 
 **Cuándo se actualiza.**
@@ -214,7 +214,7 @@ notas de Riot.
 - Con una **tarea programada de Windows** llamada **LoL Coach - actualizar parche**, todos los días a
   las 10:00. Si a esa hora la PC estaba apagada, corre en cuanto la prendas. La crea la app sola la
   primera vez que la abres (no hace falta ser administrador) y la puedes ver en el **Programador de
-  tareas** de Windows. Si desmarcas **Actualizar la información cada día** en Ajustes, la app la
+  tareas** de Windows. Si apagas **Actualizar cada día** en **Ajustes → Parche**, la app la
   borra.
 - Con la app abierta, si los datos tienen más de 20 horas, se actualizan solos. Cuando la tarea
   trae datos nuevos, la pestaña los muestra en menos de un minuto.
@@ -232,23 +232,28 @@ explica qué falló.
 
 ## Ajustes
 
-| Ajuste | Qué hace |
-|---|---|
-| Motor de IA | Local con Ollama (gratis, por defecto) o Claude (de pago) |
-| Modelo local | Qwen 3.5 4B recomendado; 2B para PCs justas, 9B fuera de partida. También aparece cualquier otro modelo que tengas en Ollama |
-| Modelo de Claude | Opus 5.5 por defecto; Sonnet 5.5 y Haiku 5.5 son más baratos |
-| Respuestas del chat y win conditions | Rápidas, Equilibradas (por defecto) o Profundas (más lentas; con la IA local, el chat activa su modo de razonamiento) |
-| Qué quieres mejorar | Por ejemplo "soy top, quiero mejorar mi farmeo": la IA lo tiene en cuenta en todo |
-| Consejos automáticos | También en el interruptor de arriba. Siempre deja al menos 20 segundos entre consultas |
-| Revisión periódica | Cada cuánto llega un consejo aunque no pase nada (60 segundos) |
-| Voz | Lee los consejos en voz alta. **Qué lee** puede ser una frase (unos 4 s), un resumen con la prioridad, la compra y el riesgo (unos 15 s, por defecto) o el consejo completo con las dos opciones (unos 35 s). Si llega un consejo nuevo mientras lee, termina la oración y pasa al nuevo. Puedes elegir una voz de Piper (gratis y más natural; se genera en el procesador, sin tarjeta de video, y empieza a hablar en menos de medio segundo) o la de Windows. Los nombres de los campeones se dicen como en inglés («Tuísted Féit», «Yin», «Shin Yáu»), aunque la voz sea en español. Con Piper hay una pausa corta entre oraciones y otra más larga entre la prioridad, las opciones, la compra y el riesgo, para que no se oigan pegadas. La velocidad puede ser Normal, Rápida o Muy rápida, y el botón **Probar** te deja oírla antes de guardar. Cada voz de Piper se descarga una sola vez (60 a 115 MB) a `datos/voces/`. Si falla, se usa la de Windows |
-| Win conditions al empezar | Si se generan solas al empezar cada partida |
-| Tu perfil | Leer tu perfil del cliente de LoL para que el coach te conozca (activado) |
-| Meta de CS por minuto | La línea punteada del gráfico y la comparación de la tarjeta de CS (7) |
-| Reporte de la partida | Crear el reporte detallado al terminar cada partida (activado) |
-| Enviármelo por correo | Enviar cada reporte a tu correo (desactivado). Necesita tu dirección y una contraseña de aplicación; ver [Reporte de la partida](#reporte-de-la-partida-y-por-correo) |
-| Campeones fuertes en cada línea | Mostrar la lista de OP.GG en la pestaña Parche (activado). Desactivado, la pestaña muestra solo las notas de Riot |
-| Actualizar el parche cada día | La tarea programada de Windows que actualiza la pestaña Parche a las 10:00 (activado). Desactivado, la app borra la tarea |
+Se abren con el engranaje de arriba a la derecha. La ventana tiene cinco pestañas a la izquierda y,
+debajo de cada una, un resumen de cómo está (por ejemplo «Local · qwen3.5:4b» o «Apagada»). Nada
+cambia hasta que pulsas **Guardar**; si cambiaste algo, abajo dice «Hay cambios sin guardar». La API
+key y el correo tienen su propio botón, que los comprueba y guarda en el momento.
+
+| Pestaña | Ajuste | Qué hace |
+|---|---|---|
+| **Inteligencia artificial** | Motor | Local con Ollama (gratis, por defecto) o Claude (de pago) |
+| | Modelo local | Qwen 3.5 4B recomendado; 2B para PCs justas, 9B fuera de partida. También aparece cualquier otro modelo que tengas en Ollama |
+| | Modelo de Claude | Opus 5.5 por defecto; Sonnet 5.5 y Haiku 5.5 son más baratos |
+| | Respuestas del chat y win conditions | Rápidas, Equilibradas (por defecto) o Profundas (más lentas; con la IA local, el chat activa su modo de razonamiento). También vale para el reporte; los consejos en partida siempre van rápido |
+| **Coach** | Qué quieres mejorar | Por ejemplo "soy top, quiero mejorar mi farmeo": la IA lo tiene en cuenta en todo |
+| | Consejos automáticos | También en el interruptor de arriba. Siempre deja al menos 20 segundos entre consultas |
+| | Revisión periódica | Cada cuánto llega un consejo aunque no pase nada (60 segundos) |
+| | Win conditions al empezar | Si se generan solas al empezar cada partida |
+| | Meta de CS por minuto | La línea punteada del gráfico y la comparación de la tarjeta de CS (7) |
+| **Voz** | Leer los consejos en voz alta | Lee los consejos en voz alta. **Qué lee** puede ser una frase (unos 4 s), un resumen con la prioridad, la compra y el riesgo (unos 15 s, por defecto) o el consejo completo con las dos opciones (unos 35 s). Si llega un consejo nuevo mientras lee, termina la oración y pasa al nuevo. Puedes elegir una voz de Piper (gratis y más natural; se genera en el procesador, sin tarjeta de video, y empieza a hablar en menos de medio segundo) o la de Windows. Los nombres de los campeones se dicen como en inglés («Tuísted Féit», «Yin», «Shin Yáu»), aunque la voz sea en español. Con Piper hay una pausa corta entre oraciones y otra más larga entre la prioridad, las opciones, la compra y el riesgo, para que no se oigan pegadas. La velocidad puede ser Normal, Rápida o Muy rápida, y el botón **Probar** te deja oírla antes de guardar. Cada voz de Piper se descarga una sola vez (60 a 115 MB) a `datos/voces/`. Si falla, se usa la de Windows |
+| **Perfil y reportes** | Leer mi perfil del cliente de LoL | Para que el coach te conozca (activado) |
+| | Crear un reporte al terminar cada partida | El reporte detallado de la partida (activado) |
+| | Enviármelo por correo | Enviar cada reporte a tu correo (desactivado). Necesita tu dirección y una contraseña de aplicación; ver [Reporte de la partida](#reporte-de-la-partida-y-por-correo) |
+| **Parche** | Campeones fuertes en cada línea | Mostrar la lista de OP.GG en la pestaña Parche (activado). Apagado, la pestaña muestra solo las notas de Riot |
+| | Actualizar cada día | La tarea programada de Windows que actualiza la pestaña Parche a las 10:00 (activado). Apagado, la app borra la tarea |
 
 ## Registro de actividad (log)
 

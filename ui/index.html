@@ -61,171 +61,311 @@
   </div>
 </div>
 
-<dialog id="dlg-ajustes" class="dialogo" aria-labelledby="ajustes-titulo">
-  <div class="dialogo-cuerpo">
-    <h2 id="ajustes-titulo">Ajustes</h2>
-
-    <section class="ajustes-grupo">
-      <h3 id="ia-titulo">Motor de IA</h3>
-      <div class="opciones-ia" role="radiogroup" aria-labelledby="ia-titulo">
-        <label class="opcion-ia">
-          <input type="radio" name="proveedor" value="local">
-          <span><strong>Local con Ollama</strong><span class="opcion-ia-sub">Gratis. Corre en tu PC; algo menos fino que Claude.</span></span>
-        </label>
-        <label class="opcion-ia">
-          <input type="radio" name="proveedor" value="claude">
-          <span><strong>Claude</strong><span class="opcion-ia-sub">El más preciso. Usa la API de Anthropic, que es de pago.</span></span>
-        </label>
+<dialog id="dlg-ajustes" class="dialogo dialogo-ajustes" aria-labelledby="ajustes-titulo">
+  <div class="aj-marco">
+    <nav class="aj-nav">
+      <div class="aj-nav-cab">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <h2 id="ajustes-titulo">Ajustes</h2>
       </div>
-    </section>
-
-    <section class="ajustes-grupo" id="grupo-local">
-      <h3>Modelo local</h3>
-      <p id="local-estado" class="key-estado" role="status"></p>
-      <div class="fila">
-        <select id="aj-modelo-local" aria-label="Modelo local"></select>
-        <button type="button" class="boton" id="local-descargar">Descargar</button>
-        <button type="button" class="boton-texto" id="local-comprobar">Comprobar</button>
+      <div class="aj-tabs" role="tablist" aria-orientation="vertical" aria-label="Secciones de los ajustes">
+        <button type="button" role="tab" class="aj-tab" id="aj-tab-ia" data-aj="ia" aria-controls="aj-panel-ia" aria-selected="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/></svg>
+          <span class="aj-tab-nombre">Inteligencia artificial</span><span class="aj-tab-resumen" id="aj-resumen-ia"></span>
+        </button>
+        <button type="button" role="tab" class="aj-tab" id="aj-tab-coach" data-aj="coach" aria-controls="aj-panel-coach" aria-selected="false" tabindex="-1">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+          <span class="aj-tab-nombre">Coach</span><span class="aj-tab-resumen" id="aj-resumen-coach"></span>
+        </button>
+        <button type="button" role="tab" class="aj-tab" id="aj-tab-voz" data-aj="voz" aria-controls="aj-panel-voz" aria-selected="false" tabindex="-1">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          <span class="aj-tab-nombre">Voz</span><span class="aj-tab-resumen" id="aj-resumen-voz"></span>
+        </button>
+        <button type="button" role="tab" class="aj-tab" id="aj-tab-historial" data-aj="historial" aria-controls="aj-panel-historial" aria-selected="false" tabindex="-1">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></svg>
+          <span class="aj-tab-nombre">Perfil y reportes</span><span class="aj-tab-resumen" id="aj-resumen-historial"></span>
+        </button>
+        <button type="button" role="tab" class="aj-tab" id="aj-tab-parche" data-aj="parche" aria-controls="aj-panel-parche" aria-selected="false" tabindex="-1">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+          <span class="aj-tab-nombre">Parche</span><span class="aj-tab-resumen" id="aj-resumen-parche"></span>
+        </button>
       </div>
-      <div class="progreso" id="local-progreso" hidden>
-        <progress id="local-barra" max="1"></progress>
-        <span id="local-progreso-texto" class="texto-2"></span>
-      </div>
-      <p class="ayuda">Instala Ollama gratis desde <a href="#" data-enlace="https://ollama.com/download">ollama.com/download</a>
-        y pulsa Descargar (una sola vez). Las respuestas se generan en tu PC, sin costo. Mientras responde usa
-        tu tarjeta de video, así que en partida puede bajar un poco los FPS.</p>
-    </section>
+      <p class="aj-nav-pie">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>Las keys y contraseñas se guardan en el Administrador de credenciales de Windows, nunca en un archivo.</span>
+      </p>
+    </nav>
 
-    <section class="ajustes-grupo" id="grupo-claude">
-      <h3>Claude</h3>
-      <p id="key-estado" class="key-estado"></p>
-      <div class="fila">
-        <input type="password" id="key-input" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" aria-label="API key de Anthropic">
-        <button type="button" class="boton" id="key-guardar">Guardar</button>
-        <button type="button" class="boton-texto" id="key-borrar">Quitar</button>
-      </div>
-      <p id="key-mensaje" class="mensaje" role="status"></p>
-      <p class="ayuda">La API se paga aparte de la suscripción de claude.ai.
-        <a href="#" data-enlace="https://platform.claude.com/settings/keys">Crear una API key</a> ·
-        <a href="#" data-enlace="https://platform.claude.com/settings/billing">Cargar saldo</a>.
-        Se guarda en el Administrador de credenciales de Windows, nunca en un archivo del proyecto.</p>
-      <label class="campo">Modelo<select id="aj-modelo"></select></label>
-    </section>
-
-    <section class="ajustes-grupo" id="grupo-perfil">
-      <h3>Tu perfil</h3>
-      <label class="check"><input type="checkbox" id="aj-perfil"> Leer mi perfil del cliente de LoL para que el coach me conozca</label>
-      <p class="ayuda">Con el cliente de LoL abierto, la app lee sola tu rango, tus campeones con más maestría y
-        tus últimas partidas, sin Riot ID ni keys. Solo lee tus propios datos y nunca cambia nada del cliente.
-        Lo ves en la pestaña Historial.</p>
-    </section>
-
-    <section class="ajustes-grupo">
-      <h3>Coach</h3>
-      <label class="campo">Respuestas del chat y win conditions
-        <select id="aj-esfuerzo">
-          <option value="low">Rápidas</option>
-          <option value="medium">Equilibradas</option>
-          <option value="high">Profundas (más lentas)</option>
-        </select>
-      </label>
-      <label class="campo">Qué quieres mejorar
-        <textarea id="aj-nota" rows="2" maxlength="300" placeholder="Ej.: soy top, quiero mejorar mi farmeo"></textarea>
-      </label>
-    </section>
-
-    <section class="ajustes-grupo">
-      <h3>Durante la partida</h3>
-      <label class="check"><input type="checkbox" id="aj-coach"> Consejos automáticos</label>
-      <label class="campo campo-corto">Revisión periódica cada
-        <select id="aj-intervalo">
-          <option value="45">45 segundos</option>
-          <option value="60">60 segundos</option>
-          <option value="90">90 segundos</option>
-          <option value="120">2 minutos</option>
-        </select>
-      </label>
-      <label class="check"><input type="checkbox" id="aj-voz"> Leer los consejos en voz alta</label>
-      <div class="voz-bloque">
-        <div class="voz-opciones">
-          <label class="campo">Voz<select id="aj-voz-id"></select></label>
-          <label class="campo">Velocidad
-            <select id="aj-voz-velocidad">
-              <option value="1">Normal</option>
-              <option value="1.15">Rápida</option>
-              <option value="1.3">Muy rápida</option>
-            </select>
-          </label>
-          <label class="campo">Qué lee de cada consejo
-            <select id="aj-voz-largo">
-              <option value="corta">Una frase (unos 4 s)</option>
-              <option value="media">Resumen (unos 15 s)</option>
-              <option value="completa">Consejo completo (unos 35 s)</option>
-            </select>
-          </label>
-          <button type="button" class="boton" id="voz-probar">Probar</button>
+    <div class="aj-contenido">
+      <header class="aj-cabecera">
+        <div class="aj-cabecera-texto">
+          <h3 id="aj-panel-titulo">Inteligencia artificial</h3>
+          <p id="aj-panel-desc" class="texto-2"></p>
         </div>
-        <div class="progreso" id="voz-progreso" hidden>
-          <progress id="voz-barra" max="1"></progress>
-          <span id="voz-progreso-texto" class="texto-2"></span>
-        </div>
-        <p id="voz-mensaje" class="mensaje" role="status"></p>
-        <p class="ayuda">El resumen lee la prioridad, la compra y el riesgo; el consejo completo añade las dos
-          opciones. Si llega un consejo nuevo mientras lee, termina la oración y pasa al nuevo.</p>
-        <p class="ayuda">Las voces Piper suenan más naturales, son gratis y se generan en tu procesador, sin usar la
-          tarjeta de video. Las que muestran su tamaño se descargan una sola vez, al probarlas o al guardar.</p>
+        <button type="button" class="boton-icono" id="aj-cerrar" title="Cerrar sin guardar" aria-label="Cerrar sin guardar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </header>
+
+      <div class="aj-paneles">
+        <!-- Inteligencia artificial -->
+        <section class="aj-panel" id="aj-panel-ia" role="tabpanel" aria-labelledby="aj-tab-ia"
+                 data-desc="Qué IA escribe los consejos, las respuestas del chat y las win conditions.">
+          <h4 class="aj-seccion-titulo" id="ia-titulo">Motor</h4>
+          <div class="opciones-ia" role="radiogroup" aria-labelledby="ia-titulo">
+            <label class="opcion-ia">
+              <input type="radio" name="proveedor" value="local">
+              <span><strong>Local con Ollama <span class="etiqueta etiqueta-gratis">Gratis</span></strong>
+                <span class="opcion-ia-sub">Corre en tu PC, sin costo. Algo menos fino que Claude.</span></span>
+            </label>
+            <label class="opcion-ia">
+              <input type="radio" name="proveedor" value="claude">
+              <span><strong>Claude <span class="etiqueta">De pago</span></strong>
+                <span class="opcion-ia-sub">El más preciso. Usa la API de Anthropic, que se paga aparte.</span></span>
+            </label>
+          </div>
+
+          <div class="aj-tarjeta aj-bloque" id="grupo-local">
+            <h4 class="aj-bloque-titulo">Modelo local</h4>
+            <p id="local-estado" class="key-estado" role="status"></p>
+            <div class="fila">
+              <select id="aj-modelo-local" aria-label="Modelo local"></select>
+              <button type="button" class="boton" id="local-descargar">Descargar</button>
+              <button type="button" class="boton-texto" id="local-comprobar">Comprobar</button>
+            </div>
+            <div class="progreso" id="local-progreso" hidden>
+              <progress id="local-barra" max="1"></progress>
+              <span id="local-progreso-texto" class="texto-2"></span>
+            </div>
+            <p class="ayuda">Instala Ollama gratis desde <a href="#" data-enlace="https://ollama.com/download">ollama.com/download</a>
+              y pulsa Descargar (una sola vez). Mientras responde usa tu tarjeta de video, así que en partida puede
+              bajar un poco los FPS.</p>
+          </div>
+
+          <div class="aj-tarjeta aj-bloque" id="grupo-claude">
+            <h4 class="aj-bloque-titulo">Claude</h4>
+            <p id="key-estado" class="key-estado"></p>
+            <div class="fila">
+              <input type="password" id="key-input" placeholder="sk-ant-..." autocomplete="off" spellcheck="false" aria-label="API key de Anthropic">
+              <button type="button" class="boton" id="key-guardar">Guardar key</button>
+              <button type="button" class="boton-texto" id="key-borrar">Quitar</button>
+            </div>
+            <p id="key-mensaje" class="mensaje" role="status"></p>
+            <p class="ayuda">La API se paga aparte de la suscripción de claude.ai.
+              <a href="#" data-enlace="https://platform.claude.com/settings/keys">Crear una API key</a> ·
+              <a href="#" data-enlace="https://platform.claude.com/settings/billing">Cargar saldo</a></p>
+            <div class="aj-fila aj-fila-interna">
+              <label class="aj-fila-texto" for="aj-modelo"><span class="aj-fila-titulo">Modelo</span></label>
+              <select id="aj-modelo" class="aj-control aj-control-ancho"></select>
+            </div>
+          </div>
+
+          <div class="aj-tarjeta">
+            <div class="aj-fila">
+              <label class="aj-fila-texto" for="aj-esfuerzo">
+                <span class="aj-fila-titulo">Respuestas del chat y win conditions</span>
+                <span class="aj-fila-desc">También el reporte de cada partida. Las profundas piensan más y tardan más; los consejos en partida siempre van rápido.</span>
+              </label>
+              <select id="aj-esfuerzo" class="aj-control">
+                <option value="low">Rápidas</option>
+                <option value="medium">Equilibradas</option>
+                <option value="high">Profundas (más lentas)</option>
+              </select>
+            </div>
+          </div>
+        </section>
+
+        <!-- Coach -->
+        <section class="aj-panel" id="aj-panel-coach" role="tabpanel" aria-labelledby="aj-tab-coach" hidden
+                 data-desc="Cuándo te aconseja durante la partida y en qué quieres mejorar.">
+          <div class="aj-tarjeta aj-bloque">
+            <label class="aj-fila-texto" for="aj-nota">
+              <span class="aj-fila-titulo">Qué quieres mejorar</span>
+              <span class="aj-fila-desc">La IA lo tiene en cuenta en todos los consejos y en el chat.</span>
+            </label>
+            <textarea id="aj-nota" rows="2" maxlength="300" placeholder="Ej.: soy top, quiero mejorar mi farmeo"></textarea>
+          </div>
+
+          <h4 class="aj-seccion-titulo">Durante la partida</h4>
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Consejos automáticos</span>
+                <span class="aj-fila-desc">Al empezar, al morir, cuando cae un objetivo y cada cierto tiempo. También se cambia en la barra de arriba.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-coach"><span class="interruptor-pista"></span></span>
+            </label>
+            <div class="aj-fila aj-fila-sub" id="fila-intervalo">
+              <label class="aj-fila-texto" for="aj-intervalo">
+                <span class="aj-fila-titulo">Revisión periódica</span>
+                <span class="aj-fila-desc">Cada cuánto llega un consejo aunque no pase nada.</span>
+              </label>
+              <select id="aj-intervalo" class="aj-control">
+                <option value="45">Cada 45 segundos</option>
+                <option value="60">Cada 60 segundos</option>
+                <option value="90">Cada 90 segundos</option>
+                <option value="120">Cada 2 minutos</option>
+              </select>
+            </div>
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Win conditions al empezar</span>
+                <span class="aj-fila-desc">Las genera solas al empezar cada partida, en la pestaña Win conditions.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-win"><span class="interruptor-pista"></span></span>
+            </label>
+            <div class="aj-fila">
+              <label class="aj-fila-texto" for="aj-meta">
+                <span class="aj-fila-titulo">Meta de CS por minuto</span>
+                <span class="aj-fila-desc">La línea punteada del gráfico de CS y la comparación de la tarjeta de CS.</span>
+              </label>
+              <input type="number" id="aj-meta" class="aj-control aj-control-num" min="3" max="12" step="0.5">
+            </div>
+          </div>
+        </section>
+
+        <!-- Voz -->
+        <section class="aj-panel" id="aj-panel-voz" role="tabpanel" aria-labelledby="aj-tab-voz" hidden
+                 data-desc="Lee los consejos en voz alta mientras juegas.">
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Leer los consejos en voz alta</span>
+                <span class="aj-fila-desc">Si llega un consejo nuevo mientras lee, termina la oración y pasa al nuevo. También se cambia en la barra de arriba.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-voz"><span class="interruptor-pista"></span></span>
+            </label>
+          </div>
+
+          <h4 class="aj-seccion-titulo">Cómo suena</h4>
+          <div class="aj-tarjeta aj-bloque">
+            <div class="voz-opciones">
+              <label class="campo">Voz<select id="aj-voz-id"></select></label>
+              <label class="campo">Velocidad
+                <select id="aj-voz-velocidad">
+                  <option value="1">Normal</option>
+                  <option value="1.15">Rápida</option>
+                  <option value="1.3">Muy rápida</option>
+                </select>
+              </label>
+              <label class="campo">Qué lee de cada consejo
+                <select id="aj-voz-largo">
+                  <option value="corta">Una frase (unos 4 s)</option>
+                  <option value="media">Resumen (unos 15 s)</option>
+                  <option value="completa">Consejo completo (unos 35 s)</option>
+                </select>
+              </label>
+            </div>
+            <div class="voz-probar">
+              <button type="button" class="boton" id="voz-probar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>
+                Probar
+              </button>
+              <p id="voz-mensaje" class="mensaje" role="status"></p>
+            </div>
+            <div class="progreso" id="voz-progreso" hidden>
+              <progress id="voz-barra" max="1"></progress>
+              <span id="voz-progreso-texto" class="texto-2"></span>
+            </div>
+          </div>
+          <ul class="aj-notas">
+            <li>El resumen lee la prioridad, la compra y el riesgo; el consejo completo añade las dos opciones.</li>
+            <li>Las voces Piper suenan más naturales, son gratis y se generan en tu procesador, sin usar la tarjeta de
+              video. Las que muestran su tamaño se descargan una sola vez, al probarlas o al guardar.</li>
+            <li>Los nombres de los campeones se dicen como en inglés, aunque la voz sea en español.</li>
+          </ul>
+        </section>
+
+        <!-- Perfil y reportes -->
+        <section class="aj-panel" id="aj-panel-historial" role="tabpanel" aria-labelledby="aj-tab-historial" hidden
+                 data-desc="Lo que ves en la pestaña Historial: tu perfil y el reporte de cada partida.">
+          <h4 class="aj-seccion-titulo">Tu perfil</h4>
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Leer mi perfil del cliente de LoL</span>
+                <span class="aj-fila-desc">Con el cliente abierto, la app lee sola tu rango, tus campeones con más maestría y
+                  tus últimas partidas, sin Riot ID ni keys, para que el coach te conozca. Solo lee tus propios datos y
+                  nunca cambia nada del cliente.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-perfil"><span class="interruptor-pista"></span></span>
+            </label>
+          </div>
+
+          <h4 class="aj-seccion-titulo">Reporte de la partida</h4>
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Crear un reporte al terminar cada partida</span>
+                <span class="aj-fila-desc">Qué pasó, qué hiciste bien y mal, y sugerencias para la próxima, con la IA que
+                  tengas elegida. Solo en partidas en vivo de 5 minutos o más.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-reporte"><span class="interruptor-pista"></span></span>
+            </label>
+            <label class="aj-fila aj-fila-interruptor aj-fila-sub" id="reporte-bloque">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Enviármelo por correo</span>
+                <span class="aj-fila-desc">Sale de tu cuenta hacia ti mismo, sin pasar por ningún otro servidor.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-reporte-correo"><span class="interruptor-pista"></span></span>
+            </label>
+            <div class="aj-correo" id="correo-bloque">
+              <p id="correo-estado" class="key-estado"></p>
+              <div class="correo-campos">
+                <label class="campo">Tu correo
+                  <input type="email" id="correo-input" placeholder="tucorreo@gmail.com" autocomplete="off" spellcheck="false" maxlength="200">
+                </label>
+                <label class="campo">Contraseña de aplicación
+                  <input type="password" id="correo-clave" placeholder="16 letras" autocomplete="off" spellcheck="false">
+                </label>
+              </div>
+              <div class="fila">
+                <button type="button" class="boton" id="correo-guardar">Guardar correo</button>
+                <button type="button" class="boton-texto" id="correo-probar">Enviar correo de prueba</button>
+                <button type="button" class="boton-texto" id="correo-borrar">Quitar contraseña</button>
+              </div>
+              <p id="correo-mensaje" class="mensaje" role="status"></p>
+              <p class="ayuda">Funciona con Gmail, Yahoo e iCloud. No uses tu contraseña normal: hace falta una contraseña
+                de aplicación. En Gmail, primero activa la <a href="#" data-enlace="https://myaccount.google.com/signinoptions/twosv">verificación en 2 pasos</a>
+                (sin ella, Google dice que la opción «no está disponible para tu cuenta») y después créala en
+                <a href="#" data-enlace="https://myaccount.google.com/apppasswords">myaccount.google.com/apppasswords</a>.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Parche -->
+        <section class="aj-panel" id="aj-panel-parche" role="tabpanel" aria-labelledby="aj-tab-parche" hidden
+                 data-desc="La información de la pestaña Parche.">
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Campeones fuertes en cada línea</span>
+                <span class="aj-fila-desc">Riot no publica qué campeones están fuertes, así que esa lista viene de OP.GG. No
+                  se le manda nada tuyo y no toca el juego ni tu cuenta.</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-parche-opgg"><span class="interruptor-pista"></span></span>
+            </label>
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Actualizar cada día</span>
+                <span class="aj-fila-desc">Con una tarea programada de Windows, todos los días a las 10:00 (si la PC estaba
+                  apagada, en cuanto la prendas). Aparece en el Programador de tareas como «LoL Coach - actualizar parche».</span>
+                <span id="parche-tarea-estado" class="key-estado"></span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-parche-tarea"><span class="interruptor-pista"></span></span>
+            </label>
+          </div>
+          <ul class="aj-notas">
+            <li>Los cambios a campeones y objetos salen de las notas oficiales de Riot.</li>
+          </ul>
+        </section>
       </div>
-      <label class="check"><input type="checkbox" id="aj-win"> Generar las win conditions al empezar cada partida</label>
-      <label class="campo campo-corto">Meta de CS por minuto
-        <input type="number" id="aj-meta" min="3" max="12" step="0.5">
-      </label>
-    </section>
 
-    <section class="ajustes-grupo" id="grupo-reporte">
-      <h3>Reporte de la partida</h3>
-      <label class="check"><input type="checkbox" id="aj-reporte"> Crear un reporte detallado al terminar cada partida</label>
-      <p class="ayuda">Qué pasó, qué hiciste bien y mal, y sugerencias para la próxima, con la IA que tengas elegida.
-        Se crea solo en las partidas en vivo de 5 minutos o más, y lo abres desde la pestaña Historial.</p>
-      <div class="reporte-bloque">
-        <label class="check"><input type="checkbox" id="aj-reporte-correo"> Enviármelo por correo</label>
-        <p id="correo-estado" class="key-estado"></p>
-        <div class="correo-campos">
-          <label class="campo">Tu correo
-            <input type="email" id="correo-input" placeholder="tucorreo@gmail.com" autocomplete="off" spellcheck="false" maxlength="200">
-          </label>
-          <label class="campo">Contraseña de aplicación
-            <input type="password" id="correo-clave" placeholder="16 letras" autocomplete="off" spellcheck="false">
-          </label>
-        </div>
-        <div class="fila">
-          <button type="button" class="boton" id="correo-guardar">Guardar correo</button>
-          <button type="button" class="boton-texto" id="correo-probar">Enviar correo de prueba</button>
-          <button type="button" class="boton-texto" id="correo-borrar">Quitar contraseña</button>
-        </div>
-        <p id="correo-mensaje" class="mensaje" role="status"></p>
-        <p class="ayuda">Funciona con Gmail, Yahoo e iCloud. El correo sale de tu cuenta hacia ti mismo, sin pasar por
-          ningún otro servidor. No uses tu contraseña normal: hace falta una contraseña de aplicación. En Gmail,
-          primero activa la <a href="#" data-enlace="https://myaccount.google.com/signinoptions/twosv">verificación en 2 pasos</a>
-          (sin ella, Google dice que la opción «no está disponible para tu cuenta») y después créala en
-          <a href="#" data-enlace="https://myaccount.google.com/apppasswords">myaccount.google.com/apppasswords</a>.
-          Se guarda en el Administrador de credenciales de Windows, nunca en un archivo del proyecto.</p>
-      </div>
-    </section>
-
-    <section class="ajustes-grupo" id="grupo-parche">
-      <h3>Pestaña Parche</h3>
-      <label class="check"><input type="checkbox" id="aj-parche-opgg"> Mostrar los campeones fuertes en cada línea (datos de OP.GG)</label>
-      <label class="check"><input type="checkbox" id="aj-parche-tarea"> Actualizar la información cada día con una tarea programada de Windows</label>
-      <p id="parche-tarea-estado" class="key-estado"></p>
-      <p class="ayuda">Los cambios a campeones y objetos salen de las notas oficiales de Riot. Riot no publica qué
-        campeones están fuertes, así que esa lista viene de OP.GG: no se le manda nada tuyo y no toca el juego ni tu
-        cuenta. La tarea corre todos los días a las 10:00 (si la PC estaba apagada, en cuanto la prendas) y aparece en
-        el Programador de tareas de Windows como «LoL Coach - actualizar parche».</p>
-    </section>
-
-    <div class="dialogo-acciones">
-      <button type="button" class="boton" id="aj-cancelar">Cancelar</button>
-      <button type="button" class="boton primario" id="aj-guardar">Guardar</button>
+      <footer class="aj-pie">
+        <p class="aj-pie-estado" id="aj-pie-estado" role="status">Los cambios se aplican al pulsar Guardar.</p>
+        <button type="button" class="boton" id="aj-cancelar">Cancelar</button>
+        <button type="button" class="boton primario" id="aj-guardar">Guardar</button>
+      </footer>
     </div>
   </div>
 </dialog>

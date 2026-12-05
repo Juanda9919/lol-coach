@@ -567,26 +567,107 @@ dialog.dialogo {
 }
 dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
 .dialogo-cuerpo { padding: 20px 22px; overflow: auto; max-height: 90vh; }
-.ajustes-grupo { border-top: 1px solid var(--borde); padding: 14px 0; }
-.ajustes-grupo:first-of-type { border-top: 0; }
-.ajustes-grupo h3 { margin-bottom: 8px; }
+
+/* La ventana de Ajustes: apaisada y de alto fijo (no salta al cambiar de pestaña); pestañas a la izquierda. */
+dialog.dialogo-ajustes {
+  width: min(1040px, calc(100vw - 48px)); height: min(660px, calc(100vh - 48px)); max-height: none;
+  overflow: hidden; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+}
+.aj-marco { display: grid; grid-template-columns: 236px minmax(0, 1fr); height: 100%; }
+
+.aj-nav { display: flex; flex-direction: column; min-height: 0; padding: 18px 12px 14px; background: #13151a; border-right: 1px solid var(--borde); }
+.aj-nav-cab { display: flex; align-items: center; gap: 10px; padding: 2px 12px 16px; color: var(--texto-2); }
+.aj-nav-cab h2 { margin: 0; font-size: 17px; color: var(--texto); }
+.aj-tabs { display: grid; gap: 2px; }
+.aj-tab {
+  position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); column-gap: 12px; align-items: center;
+  width: 100%; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--texto-2);
+  text-align: left; cursor: pointer; transition: background-color 0.12s, color 0.12s;
+}
+.aj-tab svg { grid-row: span 2; }
+.aj-tab-nombre { font-size: 13.5px; font-weight: 550; line-height: 1.3; }
+.aj-tab-resumen { font-size: 12px; line-height: 1.35; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.aj-tab-resumen:empty { display: none; }
+.aj-tab:hover { background: var(--superficie-2); color: var(--texto); }
+.aj-tab[aria-selected="true"] { background: var(--superficie-3); color: var(--texto); }
+.aj-tab[aria-selected="true"]::before {
+  content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--acento);
+}
+.aj-tab[aria-selected="true"] svg { color: var(--acento); }
+.aj-tab:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.aj-nav-pie { margin-top: auto; display: flex; gap: 8px; align-items: flex-start; padding: 12px 12px 0; font-size: 11.5px; line-height: 1.4; color: var(--texto-2); }
+.aj-nav-pie svg { flex: none; margin-top: 1px; }
+
+.aj-contenido { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-width: 0; min-height: 0; }
+.aj-cabecera { display: flex; align-items: flex-start; gap: 16px; padding: 20px 28px 16px; border-bottom: 1px solid var(--borde); }
+.aj-cabecera-texto { flex: 1; min-width: 0; }
+.aj-cabecera h3 { font-size: 19px; font-weight: 650; margin: 0 0 3px; }
+.aj-cabecera p { font-size: 13px; }
+.aj-cabecera .boton-icono { flex: none; margin: -2px -6px 0 0; }
+.aj-paneles { overflow-y: auto; padding: 4px 28px 24px; scrollbar-gutter: stable; }
+.aj-panel { max-width: 760px; }
+
+.aj-seccion-titulo { margin: 22px 0 8px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--texto-2); }
+.aj-tarjeta { margin-top: 18px; background: var(--superficie-2); border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; }
+.aj-seccion-titulo + .aj-tarjeta, .aj-seccion-titulo + .opciones-ia { margin-top: 0; }
+.aj-bloque { padding: 14px 16px; }
+.aj-bloque-titulo { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+
+/* Una fila por ajuste: qué es a la izquierda, el control a la derecha. */
+.aj-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 28px; padding: 13px 16px; }
+.aj-fila + .aj-fila { border-top: 1px solid var(--borde); }
+.aj-fila-interruptor { cursor: pointer; }
+.aj-fila-interruptor:hover { background: rgba(255, 255, 255, 0.02); }
+/* Un ajuste que no hace nada con el de arriba apagado se ve atenuado (pero se puede cambiar igual). */
+.aj-fila.apagada .aj-fila-texto, .aj-fila.apagada .aj-control { opacity: 0.5; }
+/* Un ajuste que depende del de arriba va sangrado bajo él, unido con una línea en L. */
+.aj-fila-sub { position: relative; padding-left: 44px; }
+.aj-fila-sub::before {
+  content: ""; position: absolute; left: 22px; top: 0; height: calc(50% - 1px); width: 10px;
+  border-left: 1.5px solid var(--eje); border-bottom: 1.5px solid var(--eje); border-bottom-left-radius: 6px;
+}
+/* En las tarjetas, el interruptor apagado se distingue del fondo. */
+.aj-tarjeta .interruptor-pista { background: #3a3f4b; }
+.aj-fila-interna { padding: 12px 0 0; margin-top: 12px; border-top: 1px solid var(--borde); }
+.aj-fila-texto { display: grid; gap: 2px; min-width: 0; }
+.aj-fila-titulo { font-size: 13.5px; font-weight: 550; color: var(--texto); }
+.aj-fila-desc { font-size: 12.5px; line-height: 1.45; color: var(--texto-2); }
+.aj-control { width: 220px; }
+.aj-control-ancho { width: 300px; }
+.aj-control-num { width: 90px; text-align: right; }
+.aj-bloque > .aj-fila-texto { margin-bottom: 8px; }
+.aj-bloque textarea { width: 100%; resize: vertical; min-height: 58px; }
+.aj-fila .interruptor { justify-self: end; }
+.aj-notas { margin: 14px 0 0; padding-left: 18px; font-size: 12.5px; line-height: 1.5; color: var(--texto-2); }
+.aj-notas li + li { margin-top: 4px; }
+.aj-correo { padding: 4px 16px 16px 44px; }
+.aj-correo .key-estado { margin: 10px 0 0; }
+
+.aj-pie { display: flex; align-items: center; gap: 8px; padding: 14px 28px; border-top: 1px solid var(--borde); }
+.aj-pie-estado { margin-right: auto; display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--texto-2); }
+.aj-pie-estado.cambiado { color: var(--texto); }
+.aj-pie-estado.cambiado::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--aviso); flex: none; }
+
 .key-estado { font-size: 13px; margin-bottom: 8px; display: flex; gap: 6px; align-items: center; }
-.key-estado.ok { color: var(--texto); }
-.key-estado.error { color: var(--texto); }
+.key-estado:empty { display: none; }
+.aj-fila-texto .key-estado { margin: 4px 0 0; font-size: 12.5px; }
 .fila { display: flex; gap: 8px; align-items: center; }
 .fila input, .fila select { flex: 1; min-width: 0; }
 
 /* Motor de IA: dos opciones grandes con su explicación */
 .opciones-ia { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .opcion-ia {
-  display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; cursor: pointer;
-  background: var(--superficie-2); border: 1px solid var(--borde); font-size: 13.5px;
+  display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radio); cursor: pointer;
+  background: var(--superficie-2); border: 1px solid var(--borde); font-size: 13.5px; transition: border-color 0.12s, background-color 0.12s;
 }
+.opcion-ia:hover { border-color: rgba(255, 255, 255, 0.16); }
 .opcion-ia:has(input:checked) { border-color: var(--acento); background: rgba(51, 140, 237, 0.08); }
 .opcion-ia input { margin: 3px 0 0; accent-color: var(--boton); }
-.opcion-ia strong { display: block; font-weight: 600; }
-.opcion-ia-sub { display: block; font-size: 12px; color: var(--texto-2); margin-top: 2px; }
-.progreso { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; font-size: 12px; }
+.opcion-ia strong { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.opcion-ia-sub { display: block; font-size: 12.5px; color: var(--texto-2); margin-top: 3px; }
+.etiqueta { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--superficie-3); color: var(--texto-2); line-height: 18px; }
+.etiqueta-gratis { background: rgba(10, 172, 35, 0.16); color: var(--bueno-texto); }
+.progreso { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 12px; }
 .progreso progress { width: 100%; height: 6px; accent-color: var(--boton); }
 
 /* Qué IA responde, en la barra superior */
@@ -597,33 +678,27 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
 .ia-actual:hover { color: var(--texto); }
 .ia-actual:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
 .mensaje { font-size: 13px; margin-top: 6px; min-height: 1em; }
+.mensaje:empty { display: none; }
 .mensaje.error { color: var(--texto); }
 .mensaje.error::before { content: "⚠ "; color: var(--critico); }
 .mensaje.ok::before { content: "✓ "; color: var(--bueno-texto); }
-.ayuda { font-size: 12px; color: var(--texto-2); margin-top: 6px; }
+.ayuda { font-size: 12.5px; color: var(--texto-2); margin-top: 8px; line-height: 1.5; }
 .ayuda a { color: var(--acento); }
-.campo { display: grid; gap: 4px; font-size: 13px; color: var(--texto-2); margin: 10px 0; }
-.campo-corto select, .campo-corto input { max-width: 220px; }
-.check { display: flex; gap: 8px; align-items: center; font-size: 13.5px; margin: 8px 0; cursor: pointer; }
-/* Voz: elegir la voz, la velocidad y probarla en una fila */
-.voz-bloque { margin: 0 0 12px 24px; }
-/* Fila 1: voz y velocidad; fila 2: qué lee y Probar */
-.voz-opciones { display: grid; grid-template-columns: minmax(0, 1fr) 140px; gap: 10px 8px; align-items: end; }
+.campo { display: grid; gap: 4px; font-size: 12.5px; color: var(--texto-2); margin: 10px 0; }
+/* Voz: la voz, la velocidad y qué lee en una fila; Probar debajo, con el resultado al lado */
+.voz-opciones { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; }
 .voz-opciones .campo { margin: 0; }
 .voz-opciones select { width: 100%; }
-#voz-mensaje:empty { display: none; }
+.voz-probar { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.voz-probar .boton { display: inline-flex; align-items: center; gap: 8px; }
+.voz-probar .mensaje { margin: 0; }
 /* Reporte: correo y contraseña de aplicación lado a lado */
-.reporte-bloque { margin: 0 0 4px 24px; }
-.reporte-bloque .key-estado { margin: 4px 0 0; }
-.reporte-bloque .key-estado:empty { display: none; }
-.correo-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 8px 0; }
+.correo-campos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 10px 0; }
 .correo-campos .campo { margin: 0; }
 .correo-campos input { width: 100%; }
-#correo-mensaje:empty { display: none; }
 /* Historial: los botones del reporte en su celda */
 .celda-reporte { white-space: nowrap; }
 .celda-reporte .boton-texto { padding: 2px 4px; }
-.dialogo-acciones { display: flex; justify-content: flex-end; gap: 8px; padding-top: 12px; border-top: 1px solid var(--borde); }
 
 /* ---------- tooltip ---------- */
 .tooltip {
