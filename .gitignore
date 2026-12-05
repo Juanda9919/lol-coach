@@ -1,6 +1,9 @@
 .venv/
 __pycache__/
 *.pyc
+# Lo que arma instalador/construir.py: el programa empaquetado y el instalador (pesan; se publican aparte)
+build/
+dist/
 partidas/
 # Ajustes locales (incluye tu correo), tu perfil de Riot, caché de Data Dragon, voces, datos del parche y el log
 datos/

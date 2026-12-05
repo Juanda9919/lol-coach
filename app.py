@@ -3,6 +3,9 @@
   pythonw app.py                    abre la app (sin consola)
   python app.py --demo archivo.json abre la app con una partida guardada cargada
   python app.py --debug             abre además las herramientas de desarrollo de la ventana
+
+En la versión instalada (LoLCoach.exe) hay además, sin ventana: --actualizar-parche (lo corre la tarea programada),
+y --desinstalar y --borrar-claves (los corre el desinstalador).
 """
 
 import argparse
@@ -17,7 +20,8 @@ import traceback
 import webbrowser
 from datetime import datetime
 
-from lolcoach import CARPETA_DATOS, CARPETA_PARTIDAS, RAIZ, actividad, correo, local, parche, reporte, riot, tarea, voz
+from lolcoach import (CARPETA_DATOS, CARPETA_PARTIDAS, EMPAQUETADA, RAIZ, __version__, actividad, correo, local, parche,
+                      reporte, riot, tarea, voz)
 from lolcoach.chat import Chat
 from lolcoach.claude import MODELOS, comprobar_acceso, crear_cliente
 from lolcoach.config import (Ajustes, api_key_actual, borrar_api_key, borrar_clave_correo, clave_correo, estado_api_key,
@@ -784,13 +788,42 @@ def mostrar_error(texto):
         print(texto, file=sys.stderr)
 
 
+def desinstalar(borrar_claves):
+    """Lo corre el desinstalador antes de borrar el programa: quita la tarea programada (si es de esta copia) y,
+    si lo pediste, tus claves del Administrador de credenciales de Windows. Devuelve el código de salida."""
+    if CARPETA_DATOS.exists():  # sin crear la carpeta si nunca abriste la app
+        actividad.configurar(CARPETA_DATOS, rotar=False)
+    codigo = 0
+    try:
+        tarea.quitar_si_es_de_esta_copia()
+    except tarea.ErrorTarea as e:
+        log.warning("%s", e)
+        codigo = 1
+    if borrar_claves:
+        borrar_api_key()
+        borrar_clave_correo()
+        log.info("Desinstalación: API key y contraseña del correo borradas del Administrador de credenciales")
+    log.info("LoL Coach %s desinstalado", __version__)
+    return codigo
+
+
 def main():
     ap = argparse.ArgumentParser(description="LoL Coach: app de escritorio.")
     ap.add_argument("--demo", help="abrir con una partida guardada (allgamedata.json) cargada")
     ap.add_argument("--debug", action="store_true", help="abrir las herramientas de desarrollo")
+    ap.add_argument("--actualizar-parche", action="store_true", help="solo actualizar el parche, sin ventana")
+    ap.add_argument("--desinstalar", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--borrar-claves", action="store_true", help=argparse.SUPPRESS)
+    ap.add_argument("--posicion", help=argparse.SUPPRESS)  # "x,y" de la ventana, para las pruebas
     args = ap.parse_args()
+    if args.actualizar_parche:
+        import actualizar_parche
+        return actualizar_parche.main()
+    if args.desinstalar or args.borrar_claves:
+        return desinstalar(args.borrar_claves)
     configurar_log()
-    log.info("LoL Coach abierto%s", " (partida de prueba)" if args.demo else "")
+    log.info("LoL Coach %s abierto%s%s", __version__, " (instalada)" if EMPAQUETADA else "",
+             " (partida de prueba)" if args.demo else "")
 
     demo = None
     if args.demo:
@@ -805,6 +838,12 @@ def main():
     if os.name == "nt":  # agrupa la ventana en la barra de tareas con su propio ícono, no el de Python
         import ctypes
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("LoLCoach.App")
+        if EMPAQUETADA:  # el instalador lo busca para pedirte que cierres la app antes de actualizarla
+            global _MUTEX
+            _MUTEX = ctypes.windll.kernel32.CreateMutexW(None, False, "LoLCoachApp")
+    x = y = None
+    if args.posicion:
+        x, y = (int(v) for v in args.posicion.split(","))
 
     app = App(demo)
 
@@ -816,17 +855,20 @@ def main():
     app.dd.cargar_en_segundo_plano(ddragon_listo)
     app.ventana = webview.create_window(
         "LoL Coach", url=str(RAIZ / "ui" / "index.html"), js_api=Puente(app),
-        width=1440, height=900, min_size=(1120, 700), background_color="#0f1115", text_select=True,
+        width=1440, height=900, x=x, y=y, min_size=(1120, 700), background_color="#0f1115", text_select=True,
     )
     app.ventana.events.closed += app.motor.detener
     webview.start(debug=args.debug, icon=str(RAIZ / "ui" / "icono.ico"))
     log.info("LoL Coach cerrado")
 
 
+_MUTEX = None  # se queda abierto mientras la app esté abierta
+
 if __name__ == "__main__":
     try:
-        main()
+        sys.exit(main())
     except Exception:
         detalle = traceback.format_exc()
         logging.getLogger("lolcoach").error("La app se cerró por un error:\n%s", detalle)
-        mostrar_error(f"La app se cerró por un error. El detalle quedó en datos\\lolcoach.log.\n\n{detalle[-1500:]}")
+        mostrar_error(f"La app se cerró por un error. El detalle quedó en {CARPETA_DATOS / 'lolcoach.log'}.\n\n"
+                      f"{detalle[-1500:]}")

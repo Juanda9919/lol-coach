@@ -1,8 +1,9 @@
 """Actualiza la información del parche de LoL Coach (datos/parche.json): las notas oficiales de Riot y, si está
 activado en Ajustes, los campeones fuertes por línea de OP.GG.
 
-La corre cada día la tarea programada de Windows «LoL Coach - actualizar parche» (la crea la app). También se
-puede correr a mano:  .venv\\Scripts\\python actualizar_parche.py
+La corre cada día la tarea programada de Windows «LoL Coach - actualizar parche» (la crea la app; en la versión
+instalada corre LoLCoach.exe --actualizar-parche, que llama a esto). También se puede correr a mano:
+.venv\\Scripts\\python actualizar_parche.py
 Lo que hace queda en datos/lolcoach.log.
 """
 

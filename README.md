@@ -21,9 +21,30 @@ muestra en una ventana:
 La IA puede ser **local y gratis** (un modelo abierto que corre en tu PC con Ollama) o **Claude**
 (la API de Anthropic, de pago y más precisa). Se elige en Ajustes; por defecto es la local.
 
+## Instalar (para cualquiera)
+
+1. Descarga **`LoLCoach-Setup-<versión>.exe`** de la página
+   [Releases](https://github.com/Juanda9919/lol-coach/releases) del repositorio.
+2. Dale doble clic. Si Windows muestra **«Windows protegió tu PC»**, pulsa **Más información →
+   Ejecutar de todas formas**: sale con cualquier programa que no tenga firma digital de pago, como este.
+3. Pulsa **Instalar**. No pide permisos de administrador ni hace falta tener Python.
+4. Al terminar, deja marcado **Abrir LoL Coach**. Si en tu PC falta Ollama (la IA gratis), aparece
+   además una casilla para descargarlo; la app te guía después para bajar el modelo (ver
+   [IA local gratis](#ia-local-gratis-ollama)).
+
+Queda en el menú Inicio (y en el escritorio, si dejaste marcada esa casilla). El programa se instala
+en `%LOCALAPPDATA%\Programs\LoL Coach` y **tus datos van aparte, en `%LOCALAPPDATA%\LoL Coach`**:
+donde este README dice `datos\` o `partidas\`, en la versión instalada son esas carpetas de ahí.
+
+- **Actualizar**: instala la versión nueva encima. Tus ajustes, historial y voces se quedan.
+- **Desinstalar**: Configuración de Windows → Aplicaciones → LoL Coach → Desinstalar. Te pregunta si
+  borrar también tus datos (ajustes, historial, reportes, voces y la API key y la contraseña del correo
+  guardadas en Windows); si piensas volver a instalarla, contesta No.
+
 ## Abrir la app
 
-Doble clic en **`LoL Coach.cmd`** (o en el acceso directo **LoL Coach** del escritorio).
+Instalada: **LoL Coach** en el menú Inicio o en el escritorio. Desde esta carpeta del código: doble
+clic en **`LoL Coach.cmd`**.
 No hace falta tener el juego abierto: la app espera y se conecta sola cuando entras a una partida.
 
 Para probarla sin jugar, en la pestaña Partida pulsa **Ver la partida de ejemplo**, o **Cargar un
@@ -217,8 +238,9 @@ explica qué falló.
 
 ## Registro de actividad (log)
 
-Todo lo que pasa en la app queda en `datos\lolcoach.log`, un archivo de texto que puedes abrir con
-el Bloc de notas. Para verlo **en vivo**, abre `Ver log.cmd` (doble clic): muestra las últimas 60
+Todo lo que pasa en la app queda en `datos\lolcoach.log` (instalada:
+`%LOCALAPPDATA%\LoL Coach\datos\lolcoach.log`), un archivo de texto que puedes abrir con
+el Bloc de notas. Para verlo **en vivo**, abre `Ver log.cmd` de esta carpeta (doble clic): muestra las últimas 60
 líneas y cada línea nueva en cuanto se escribe. Ciérralo cuando quieras; la app sigue igual. Cada línea lleva la fecha, el nivel (`INFO`, `WARNING`, `ERROR`) y el área
 (`app`, `motor`, `ia`, `chat`, `voz`, `analisis`):
 
@@ -290,6 +312,29 @@ py -m venv .venv
 La ventana usa WebView2 (Microsoft Edge), que ya viene con Windows 11. Para la IA local hace falta
 además Ollama (ver arriba).
 
+## Crear el instalador
+
+Doble clic en **`instalador\Crear instalador.cmd`** (o `.venv\Scripts\python instalador\construir.py`).
+Tarda unos minutos y deja **`dist\LoLCoach-Setup-<versión>.exe`**, el archivo que se comparte. Hace tres
+pasos:
+
+1. **PyInstaller** convierte la app en un programa de Windows que no necesita Python
+   (`build\programa\LoLCoach\LoLCoach.exe`).
+2. **Revisa que no vaya nada tuyo**: ni archivos de `datos\` o `partidas\`, ni tu correo, tu Riot ID,
+   tu API key o la contraseña del correo. Si encuentra algo, se detiene sin armar el instalador.
+3. **Inno Setup** arma el instalador.
+
+La primera vez hay que instalar las dos herramientas:
+
+```powershell
+.venv\Scripts\python -m pip install -r instalador\requisitos.txt
+winget install -e --id JRSoftware.InnoSetup --scope user
+```
+
+Antes de armar una versión nueva, sube el número en `lolcoach\__init__.py` (`__version__`): así el
+instalador nuevo reemplaza al anterior en las PCs donde ya está. `build\` y `dist\` no se suben al
+repositorio (pesan); el instalador se publica aparte, en Releases.
+
 ## Archivos
 
 | Archivo | Qué es |
@@ -297,12 +342,14 @@ además Ollama (ver arriba).
 | `LoL Coach.cmd` | Abre la app (sin consola) |
 | `Ver log.cmd` | Muestra el log de la app en vivo |
 | `actualizar_parche.py` | Actualiza los datos de la pestaña Parche; lo corre la tarea programada diaria |
-| `app.py` | La app de escritorio (`--demo archivo.json` la abre con una partida cargada; `--debug` abre las herramientas de desarrollo) |
+| `instalador/` | Lo que arma el instalador: `Crear instalador.cmd`, `construir.py`, la receta de PyInstaller (`lolcoach.spec`) y la de Inno Setup (`lolcoach.iss`) |
+| `app.py` | La app de escritorio (`--demo archivo.json` la abre con una partida cargada; `--debug` abre las herramientas de desarrollo; `--actualizar-parche` solo actualiza el parche, sin ventana) |
 | `ui/` | La interfaz: `index.html`, `estilos.css`, `app.js` e ícono |
 | `lolcoach/` | La lógica: lectura del juego, análisis, IA (`prompts.py` compartido, `local.py` para Ollama, `claude.py` para Claude), chat, ajustes, historial, tu perfil leído del cliente de LoL (`riot.py`), la voz (`voz.py`: Piper o Windows), el reporte del final (`bitacora.py` anota la partida, `reporte.py` lo arma, `correo.py` lo envía), el log (`actividad.py`) y la pestaña Parche (`parche.py` lee las notas de Riot y la lista de OP.GG, `tarea.py` crea o borra la tarea programada) |
 | `lol_coach.py`, `coach.cmd` | La versión de consola |
 | `ejemplos/partida_ejemplo.json` | Una partida inventada para probar la app |
 | `partidas/` | Un `.jsonl` por partida (consejos, chat y tokens), `historial.jsonl` y los reportes (`reportes/`) |
 | `datos/` | Ajustes (`config.json`), caché de Data Dragon (íconos, clases de campeón y la tienda con nombres en español), tu perfil de Riot (`riot/`), las voces de Piper descargadas (`voces/`), el log (`lolcoach.log`) y los datos del parche (`parche.json`) |
+| `build/`, `dist/` | Lo que arma `instalador/construir.py`: el programa empaquetado y el instalador. No se suben al repositorio |
 
 Si la app se cierra por un error, el detalle queda en `datos\lolcoach.log` (ver [Registro de actividad](#registro-de-actividad-log)).
