@@ -274,7 +274,7 @@ OPCIONES:
 A) Empujar y presionar la torre exterior - Tu rival acaba de morir y la línea está a tu favor.
 B) Volver ya a la base a comprar - Tienes oro de sobra y vuelves más fuerte a la próxima pelea.
 COMPRA: Tiamat, que ya puedes pagar con tu oro.
-OJO: Sin guardianes en el río eres fácil de emboscar; no avances sin visión.
+OJO: Jhin y Twisted Fate pueden atraparte desde lejos; no avances sin visión.
 VOZ: Vas por delante en oro: empuja la línea y luego vuelve a comprar."""
 
 

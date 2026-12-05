@@ -19,6 +19,7 @@ import urllib.request
 import wave
 
 from . import CARPETA_DATOS
+from .pronunciacion import adaptar
 
 CARPETA_VOCES = CARPETA_DATOS / "voces"
 URL_VOCES = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
@@ -132,6 +133,7 @@ def oraciones(frase, voz, velocidad=1.0):
     Así la lectura empieza sin esperar al texto entero y se puede cortar entre dos oraciones."""
     from piper import SynthesisConfig
 
+    frase = adaptar(frase)  # los nombres de los campeones, como suenan en inglés
     info = VOCES_PIPER[voz]
     piper = _cargar(info["modelo"])
     ajustes = SynthesisConfig(speaker_id=info["hablante"], length_scale=piper.config.length_scale / velocidad)
@@ -270,6 +272,7 @@ def _hablar_windows(frase, velocidad=1.0):
         "$s.Rate = [int]$env:LOLCOACH_RAPIDEZ; "
         "$s.Speak($env:LOLCOACH_FRASE)"
     )
+    frase = adaptar(frase)  # los nombres de los campeones, como suenan en inglés
     rapidez = max(-10, min(10, round((velocidad - 1) * 13)))  # 1,15 -> 2; 1,3 -> 4
     try:
         proceso = subprocess.Popen(
