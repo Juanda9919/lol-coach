@@ -16,7 +16,7 @@ import re
 from datetime import datetime
 
 from . import CARPETA_PARTIDAS
-from .analisis import mmss
+from .analisis import mmss, nombre_modo
 
 CARPETA_REPORTES = CARPETA_PARTIDAS / "reportes"
 ID_VALIDO = re.compile(r"^\d{8}_\d{6}$")
@@ -183,8 +183,8 @@ def hechos(d, extra=None, consejos=(), win=None, nota="", meta_cs=7.0, perfil=No
 
     resultado = {"Win": "VICTORIA", "Lose": "DERROTA"}.get(d.get("resultado"),
                                                           "SIN RESULTADO (la partida se cortó antes del final)")
-    modo = "ARAM (una sola línea y peleas de 5 contra 5, sin jungla, dragones ni Barón)" if d["aram"] else (
-        extra.get("cola") or d.get("modo") or "?")
+    nombre = extra.get("cola") or (nombre_modo(d.get("modo")) if d.get("modo") else "?")
+    modo = f"{nombre} (una sola línea y peleas de 5 contra 5, sin jungla, dragones ni Barón)" if d["aram"] else nombre
     l.append(f"- Resultado: {resultado}, en {_duracion(d['segundos'])}. Modo: {modo}."
              + (" La partida terminó por rendición." if extra.get("rendicion") else ""))
     detalles = "".join([f" de {d['posicion']}" if d.get("posicion") else "",
@@ -444,7 +444,7 @@ def html(p):
     distintivo = (f'<span style="display:inline-block;margin-left:8px;padding:2px 10px;border-radius:999px;'
                   f'font-size:13px;font-weight:600;vertical-align:middle;color:{color};background:{fondo}">'
                   f'{_e(resultado or "Sin resultado")}</span>')
-    modo = "ARAM" if d["aram"] else ((p.get("extra") or {}).get("cola") or d.get("modo") or "")
+    modo = (p.get("extra") or {}).get("cola") or (nombre_modo(d.get("modo")) if d.get("modo") else "")
     detalle = " · ".join(x for x in (modo, d.get("posicion"), mmss(d["segundos"]), f"nivel {d['nivel']}") if x)
     icono = ""
     if p.get("version_dd") and d.get("icono"):

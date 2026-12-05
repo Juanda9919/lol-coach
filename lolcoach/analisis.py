@@ -23,6 +23,14 @@ DRAGONES = {
     "Hextech": "Hextech", "Chemtech": "Quimtech", "Elder": "Ancestral",
 }
 POSICIONES = {"TOP": "Top", "JUNGLE": "Jungla", "MIDDLE": "Mid", "BOTTOM": "ADC", "UTILITY": "Soporte"}
+# gameMode de la Live Client Data API -> nombre en español (el de las notas del parche de Riot).
+MODOS = {
+    "CLASSIC": "Grieta del Invocador", "SWIFTPLAY": "Swiftplay", "ARAM": "ARAM", "KIWI": "ARAM: Caos",
+    "URF": "URF", "ARURF": "ARURF", "ONEFORALL": "Uno para todos", "CHERRY": "Arena",
+    "PRACTICETOOL": "Herramienta de práctica", "TUTORIAL": "Tutorial",
+}
+MODOS_ARAM = {"ARAM", "KIWI"}
+MAPA_ARAM = 12  # el Abismo de los Lamentos: ahí se juega todo ARAM, también sus variantes
 NOMBRES_EVENTO = {
     "HordeKill": "larva del Vacío", "HeraldKill": "Heraldo de la Grieta", "BaronKill": "Barón Nashor",
     "AtakhanKill": "Atakhan", "InhibRespawningSoon": "un inhibidor está por reaparecer",
@@ -72,9 +80,36 @@ def carril_estructura(nombre):
     return None
 
 
+def modo_es_aram(modo, mapa=None):
+    """ARAM o una variante (ARAM: Caos es el modo KIWI), todas en el Abismo de los Lamentos."""
+    return (modo or "").upper() in MODOS_ARAM or mapa == MAPA_ARAM
+
+
+def nombre_modo(modo, mapa=None):
+    """'KIWI' -> 'ARAM: Caos', 'CLASSIC' -> 'Grieta del Invocador'."""
+    modo = (modo or "").upper()
+    if modo in MODOS:
+        return MODOS[modo]
+    if mapa == MAPA_ARAM:
+        return "ARAM"
+    if mapa == 11:
+        return "Grieta del Invocador"
+    return modo.title() or "modo desconocido"
+
+
 def es_aram(c):
-    """ARAM (o una variante en el Abismo de los Lamentos, el mapa 12)."""
-    return c.gd.get("gameMode") == "ARAM" or c.gd.get("mapNumber") == 12
+    return modo_es_aram(c.gd.get("gameMode"), c.gd.get("mapNumber"))
+
+
+def nombre_modo_de(c):
+    return nombre_modo(c.gd.get("gameMode"), c.gd.get("mapNumber"))
+
+
+def posicion(p, aram=False):
+    """TOP, JUNGLE... o "" si no tiene. En ARAM y Swiftplay el juego manda "NONE" (y en ARAM no hay posiciones):
+    tomarlo como una posición más emparejaba al jugador con un "rival directo" cualquiera."""
+    pos = (p.get("position") or "").upper()
+    return pos if pos in POSICIONES and not aram else ""
 
 
 def nombre_interno(p):
@@ -193,7 +228,8 @@ class Contexto:
 # Resumen de texto para la IA
 # ---------------------------------------------------------------------------
 
-def linea_jugador(p):
+def linea_jugador(p, aram=False):
+    """En ARAM sin posición, CS ni visión: con esos datos a la vista, un modelo pequeño habla de farmear."""
     sc = p.get("scores", {})
     objetos = []
     for i in p.get("items", []):
@@ -203,8 +239,12 @@ def linea_jugador(p):
     hechizos = p.get("summonerSpells", {})
     hs = "/".join(hechizos.get(k, {}).get("displayName", "?") for k in ("summonerSpellOne", "summonerSpellTwo"))
     estado = f"MUERTO, reaparece en {int(p.get('respawnTimer', 0))} s" if p.get("isDead") else "vivo"
+    if aram:
+        return (f"{p.get('championName', '?')} nivel {p.get('level')} | "
+                f"KDA {sc.get('kills', 0)}/{sc.get('deaths', 0)}/{sc.get('assists', 0)} | {estado} | hechizos {hs} | "
+                f"objetos: {', '.join(objetos) or 'ninguno'}")
     return (
-        f"{p.get('championName', '?')} [{p.get('position') or 'sin posición'}] nivel {p.get('level')} | "
+        f"{p.get('championName', '?')} [{posicion(p) or 'sin posición'}] nivel {p.get('level')} | "
         f"KDA {sc.get('kills', 0)}/{sc.get('deaths', 0)}/{sc.get('assists', 0)} | CS {sc.get('creepScore', 0)} | "
         f"visión {sc.get('wardScore', 0):.0f} | {estado} | hechizos {hs} | "
         f"objetos: {', '.join(objetos) or 'ninguno'}"
@@ -226,6 +266,19 @@ def _veredicto(diferencia, umbral, delante, detras, parejo):
     if diferencia <= -umbral:
         return detras
     return parejo
+
+
+def veredicto_numeros(diferencia):
+    """En ARAM: qué significa tener más o menos jugadores vivos que el enemigo (diferencia = tuyos - suyos)."""
+    if diferencia >= 2:
+        return f"tu equipo tiene {diferencia} jugadores más, buen momento para pelear o empujar la torre"
+    if diferencia == 1:
+        return "tu equipo tiene uno más, ventaja si pelean juntos"
+    if diferencia == 0:
+        return "están parejos en número"
+    if diferencia == -1:
+        return "tu equipo tiene uno menos, mejor no forzar la pelea"
+    return f"tu equipo tiene {-diferencia} menos, retrocede y espera a que reaparezcan"
 
 
 def perfil_dano(enemigos, dd):
@@ -265,14 +318,22 @@ def claves(data, dd=None, con_compras=True):
     dano = dd.tipo_dano(interno) if dd else None
     l = []
 
-    pos = POSICIONES.get(yo["posicion"]) or (None if es_aram(c) else "posición desconocida")
+    aram = es_aram(c)
+    pos = POSICIONES.get(yo["posicion"]) or (None if aram else "posición desconocida")
     detalles = ", ".join(x for x in (pos, f"de daño {dano}" if dano else None) if x)
     estado = f"estás MUERTO (reapareces en {yo['respawn']} s)" if yo["muerto"] else "estás vivo"
     l.append(f"- Eres {yo['campeon']}{f' ({detalles})' if detalles else ''}, nivel {yo['nivel']}; "
              f"{estado}; tienes {yo['oro']} de oro sin gastar.")
-    if es_aram(c):
-        l.append("- Modo ARAM: una sola línea, sin jungla, dragones ni Barón; pelean los 5 contra 5. Solo se compra "
-                 "al morir o en la plataforma de inicio, así que no sugieras volver a base a comprar.")
+    if aram:
+        l.append(f"- Es {nombre_modo_de(c)}: un solo carril y peleas de 5 contra 5, sin jungla, dragones ni Barón. Solo "
+                 "puedes comprar cuando mueres (o en la plataforma al empezar): no hay que volver a base.")
+        vivos_a = sum(not j["muerto"] for j in s["aliados"])
+        vivos_e = sum(not j["muerto"] for j in s["enemigos"])
+        l.append(f"- Vivos ahora: tu equipo {vivos_a} de {len(s['aliados'])}, enemigos {vivos_e} de "
+                 f"{len(s['enemigos'])}: {veredicto_numeros(vivos_a - vivos_e)}.")
+        if not yo["muerto"] and yo.get("vida_max"):
+            vida = round(100 * yo["vida"] / yo["vida_max"])
+            l.append(f"- Tu vida: {vida} % ({'baja' if vida < 35 else 'media' if vida < 70 else 'alta'}).")
     otros = [j["campeon"] for j in s["aliados"] if not j["es_yo"]]
     l.append(f"- Tus aliados: {', '.join(otros) or 'ninguno'}. Tus enemigos: "
              f"{', '.join(j['campeon'] for j in s['enemigos']) or 'ninguno'}.")
@@ -288,7 +349,7 @@ def claves(data, dd=None, con_compras=True):
                  f"{_comparar(yo['cs'] - r['cs'], 'CS', 'CS')} y "
                  f"{_comparar(yo['valor'] - r['valor'], 'de oro en objetos', 'de oro en objetos')} "
                  f"(tú {yo['valor']}, {r['campeon']} {r['valor']}): {veredicto}.")
-    elif not es_aram(c):
+    elif not aram:
         l.append("- No hay un enemigo con tu misma posición: no tienes un rival directo claro.")
 
     a, e = s["equipos"]["aliado"], s["equipos"]["enemigo"]
@@ -346,7 +407,10 @@ def claves(data, dd=None, con_compras=True):
                 if o["hacia"]:
                     detalle += f"; camino a {o['hacia']}, que usa algo que ya llevas"
                 textos.append(f"{o['nombre']} {o['costo']}" + (f" ({detalle.strip('; ')})" if detalle else ""))
-            l.append(f"- Con tus {yo['oro']} de oro puedes comprar ya: {'; '.join(textos)}. "
+            # En ARAM solo se compra al morir (o en la plataforma, al empezar).
+            ya = not aram or yo["muerto"] or c.segundos < 60
+            cuando = "puedes comprar ya" if ya else "la próxima vez que mueras podrás comprar"
+            l.append(f"- Con tus {yo['oro']} de oro {cuando}: {'; '.join(textos)}. "
                      "Si nada de eso te sirve, junta oro para tu próximo objeto.")
         elif dd.listo.is_set() and dd.version:
             l.append(f"- Con {yo['oro']} de oro todavía no alcanza para ningún objeto útil: junta más.")
@@ -365,8 +429,10 @@ def resumir(data, dd=None):
     def kills(equipo):
         return sum(p.get("scores", {}).get("kills", 0) for p in equipo)
 
+    aram = es_aram(c)
     l = []
-    l.append(f"Minuto de juego {mmss(c.segundos)} | modo {c.gd.get('gameMode', '?')}")
+    l.append(f"Minuto de juego {mmss(c.segundos)} | modo {nombre_modo_de(c)}"
+             + (" (ARAM: un solo carril en el Abismo de los Lamentos, peleas de 5 contra 5)" if aram else ""))
     l.append(f"Marcador de kills: mi equipo {kills(c.aliados) + (kills([yo]) if yo else 0)} - enemigos {kills(c.enemigos)}")
 
     lista = claves(data, dd)
@@ -384,7 +450,7 @@ def resumir(data, dd=None):
     runa = ap.get("fullRunes", {}).get("keystone", {}).get("displayName", "?")
     l.append(f"YO (equipo {c.mi_equipo or '?'}):")
     if yo:
-        l.append("  " + linea_jugador(yo))
+        l.append("  " + linea_jugador(yo, aram))
     l.append(f"  oro actual {int(ap.get('currentGold', 0))} | habilidades {niveles or '?'} | runa clave {runa}")
     l.append(
         f"  vida {int(st.get('currentHealth', 0))}/{int(st.get('maxHealth', 0))} | "
@@ -395,14 +461,14 @@ def resumir(data, dd=None):
 
     l.append("")
     l.append("ALIADOS:")
-    l.extend("  " + linea_jugador(p) for p in c.aliados)
+    l.extend("  " + linea_jugador(p, aram) for p in c.aliados)
     l.append("ENEMIGOS:")
-    l.extend("  " + linea_jugador(p) for p in c.enemigos)
+    l.extend("  " + linea_jugador(p, aram) for p in c.enemigos)
 
     peleas = [e for e in c.eventos if e.get("EventName") == "ChampionKill"][-8:]
     if c.objetivos:
         l.append("")
-        l.append("OBJETIVOS Y ESTRUCTURAS:")
+        l.append("TORRES E INHIBIDORES:" if aram else "OBJETIVOS Y ESTRUCTURAS:")
         l.extend("  " + c.texto_evento(e) for e in c.objetivos)
     if peleas:
         l.append("ÚLTIMAS KILLS:")
@@ -414,6 +480,7 @@ def resumir(data, dd=None):
         "minuto": mmss(c.segundos),
         "segundos": c.segundos,
         "terminada": c.fin.get("Result", "terminada") if c.fin else None,
+        "aram": aram,
     }
     return "\n".join(l), estado
 
@@ -422,7 +489,7 @@ def resumir(data, dd=None):
 # Estadísticas para la interfaz
 # ---------------------------------------------------------------------------
 
-def _jugador(p, dd, es_yo=False):
+def _jugador(p, dd, es_yo=False, aram=False):
     sc = p.get("scores", {})
     objetos, valor = [], 0
     for i in p.get("items", []):
@@ -437,7 +504,7 @@ def _jugador(p, dd, es_yo=False):
     return {
         "campeon": p.get("championName", "?"),
         "icono": (dd.id_campeon(interno) if dd else None) or interno,
-        "posicion": p.get("position") or "",
+        "posicion": posicion(p, aram),
         "nivel": p.get("level", 0),
         "k": sc.get("kills", 0), "d": sc.get("deaths", 0), "a": sc.get("assists", 0),
         "cs": sc.get("creepScore", 0),
@@ -460,8 +527,9 @@ def estadisticas(data, dd=None):
     seg = c.segundos
     minutos = seg / 60
 
-    aliados = [_jugador(p, dd, es_yo=p is c.yo) for p in ([c.yo] if c.yo else []) + c.aliados]
-    enemigos = [_jugador(p, dd) for p in c.enemigos]
+    aram = es_aram(c)
+    aliados = [_jugador(p, dd, es_yo=p is c.yo, aram=aram) for p in ([c.yo] if c.yo else []) + c.aliados]
+    enemigos = [_jugador(p, dd, aram=aram) for p in c.enemigos]
 
     def equipo(lista):
         return {"kills": sum(j["k"] for j in lista), "valor": sum(j["valor"] for j in lista),
@@ -511,6 +579,8 @@ def estadisticas(data, dd=None):
         "minuto": mmss(seg),
         "segundos": seg,
         "modo": c.gd.get("gameMode", ""),
+        "modo_nombre": nombre_modo_de(c),
+        "aram": aram,
         "yo": yo,
         "rival": rival,
         "aliados": _ordenar(aliados),
@@ -532,13 +602,13 @@ def composiciones(data, dd=None):
         dano = dd.tipo_dano(interno) if dd and not dd.es_tanque(interno) else None
         clases = ", ".join(x for x in ("/".join(dd.etiquetas(interno)) if dd else "",
                                        f"daño {dano}" if dano else "") if x)
-        pos = POSICIONES.get(p.get("position") or "", p.get("position") or ("" if aram else "sin posición"))
+        pos = POSICIONES.get(posicion(p, aram)) or ("" if aram else "sin posición")
         hechizos = p.get("summonerSpells", {})
         hs = "/".join(hechizos.get(k, {}).get("displayName", "?") for k in ("summonerSpellOne", "summonerSpellTwo"))
         datos = ", ".join(x for x in (pos, clases) if x)
         return f"{p.get('championName', '?')} ({datos + '; ' if datos else ''}hechizos {hs})"
 
-    l = [f"Modo {c.gd.get('gameMode', '?')} | minuto {mmss(c.segundos)}"]
+    l = [f"Modo {nombre_modo_de(c)} | minuto {mmss(c.segundos)}"]
     if aram:
         l.append("Es ARAM: una sola línea y peleas de 5 contra 5, sin jungla, dragones ni Barón. Analiza las "
                  "peleas en equipo (iniciación, alcance, poke, aguante), no las líneas ni los objetivos de la Grieta.")
@@ -581,4 +651,5 @@ def entrada_historial(snap, resultado):
         "duracion": snap.get("minuto"),
         "segundos": snap.get("segundos", 0),
         "modo": snap.get("modo"),
+        "aram": bool(snap.get("aram")),
     }

@@ -42,9 +42,9 @@ class IA:
     def comprobar(self):
         self._backend.comprobar_acceso(self._cliente, self.modelo)
 
-    def coach(self, esfuerzo, resumen, motivo, nota, anterior, perfil=None):
-        return self._consultar(f"Consejo ({motivo})", esfuerzo, self._backend.consultar_coach, resumen, motivo, nota,
-                               anterior, perfil)
+    def coach(self, esfuerzo, resumen, motivo, nota, anterior, perfil=None, aram=False):
+        return self._consultar(f"Consejo ({motivo}{', ARAM' if aram else ''})", esfuerzo, self._backend.consultar_coach,
+                               resumen, motivo, nota, anterior, perfil, aram)
 
     def chat(self, esfuerzo, mensajes, al_texto):
         return self._consultar("Chat", esfuerzo, self._backend.chatear, mensajes, al_texto)

@@ -48,7 +48,7 @@ ALIAS_SERVIDOR = {
 MODOS_IGNORADOS = {"PRACTICETOOL", "TUTORIAL", "TUTORIAL_MODULE_1", "TUTORIAL_MODULE_2", "TUTORIAL_MODULE_3"}
 COLAS = {
     0: "Personalizada", 420: "Clasificatoria solo/dúo", 440: "Clasificatoria flexible", 400: "Normal (reclutamiento)",
-    430: "Normal (a ciegas)", 490: "Normal (Quickplay)", 480: "Swiftplay", 450: "ARAM", 2400: "ARAM: Mayhem",
+    430: "Normal (a ciegas)", 490: "Normal (Quickplay)", 480: "Swiftplay", 450: "ARAM", 2400: "ARAM: Caos",
     700: "Clash", 720: "Clash de ARAM", 900: "ARURF", 1900: "URF", 1020: "Uno para todos",
     1300: "Nexus Blitz", 1700: "Arena", 1710: "Arena", 2300: "Brawl",
     830: "Cooperativo contra IA", 840: "Cooperativo contra IA", 850: "Cooperativo contra IA",

@@ -120,9 +120,10 @@
   function renderEstado() {
     const p = S.partida;
     let clase = "", texto = "Esperando partida";
-    if (S.estado === "en_partida" && p) { clase = "en-partida"; texto = `En partida · ${p.minuto}`; }
+    const modo = p && p.modo_nombre ? ` · ${p.modo_nombre}` : "";
+    if (S.estado === "en_partida" && p) { clase = "en-partida"; texto = `En partida${modo} · ${p.minuto}`; }
     else if (S.estado === "terminada" && p) { clase = "terminada"; texto = "Partida terminada" + (p.terminada ? ` · ${resultadoTexto(p.terminada)}` : ""); }
-    else if (S.estado === "demo" && p) { clase = "demo"; texto = `Partida de prueba · ${p.minuto}`; }
+    else if (S.estado === "demo" && p) { clase = "demo"; texto = `Partida de prueba${modo} · ${p.minuto}`; }
     else if (p) texto = "Esperando la siguiente partida";
     $("#estado").className = "estado " + clase;
     $("#estado-texto").textContent = texto;
@@ -132,6 +133,8 @@
   function renderPartida() {
     const panel = $("#tab-partida");
     const p = S.partida;
+    // El atajo del chat sobre el rival de línea no tiene sentido en ARAM (no hay rival directo).
+    $("#chip-rival").textContent = p && p.aram ? "¿A quién apunto en las peleas?" : "¿Cómo juego contra mi rival?";
     if (!p) {
       S.montado = false;
       renderSi("vacio", [S.hayEjemplo], () => panel.replaceChildren(vistaVacia()));
@@ -142,19 +145,24 @@
       S.firmas = { win: S.firmas.win, historial: S.firmas.historial };
       panel.replaceChildren(montarPartida());
     }
+    // En ARAM no hay meta de CS que seguir: el gráfico se oculta (y vuelve en la siguiente partida de la Grieta).
+    $("#p-grafico").hidden = !!p.aram;
     const anchoGrafico = $("#p-grafico-cuerpo").clientWidth;
     renderSi("banner", [S.estado, p.terminada, S.coachPausado], () => pintarBanner($("#p-banner")));
-    renderSi("yo", [p.yo, p.minuto, p.rival && p.rival.valor, S.ddv, S.ajustes.meta_cs], () => pintarYo($("#p-yo")));
-    renderSi("duelo", [p.yo, p.rival, S.ddv], () => pintarDuelo($("#p-duelo")));
-    renderSi("objetivos", [p.equipos], () => pintarObjetivos($("#p-objetivos")));
+    renderSi("yo", [p.yo, p.minuto, p.rival && p.rival.valor, S.ddv, S.ajustes.meta_cs, p.aram, p.modo_nombre,
+      p.aram ? promedioValor(p.enemigos) : null], () => pintarYo($("#p-yo")));
+    renderSi("duelo", [p.yo, p.rival, S.ddv, p.aram, p.aram ? [p.aliados, p.enemigos] : null], () => pintarDuelo($("#p-duelo")));
+    renderSi("objetivos", [p.equipos, p.aram], () => pintarObjetivos($("#p-objetivos")));
     if (anchoGrafico > 0) {
       renderSi("grafico", [p.cs_serie, S.ajustes.meta_cs, S.tablaCS, anchoGrafico], () => pintarGrafico($("#p-grafico-cuerpo")));
     }
     renderSi("aliados", [p.aliados, S.ddv], () => pintarEquipo($("#p-aliados"), p.aliados, "Tu equipo", "aliado"));
     renderSi("enemigos", [p.enemigos, S.ddv], () => pintarEquipo($("#p-enemigos"), p.enemigos, "Equipo enemigo", "enemigo"));
     renderSi("ajuste-objetos", [S.firmas.aliados, S.firmas.enemigos, $("#tab-partida").clientWidth], ajustarObjetos);
-    renderSi("eventos", [p.eventos], () => pintarEventos($("#p-eventos")));
+    renderSi("eventos", [p.eventos, p.aram], () => pintarEventos($("#p-eventos")));
   }
+
+  const promedioValor = (lista) => (lista.length ? Math.round(lista.reduce((s, j) => s + j.valor, 0) / lista.length) : 0);
 
   // Los objetos de las tablas de equipos: en una fila si caben; si no, en dos filas; y si ni así caben, las
   // dos tablas una debajo de la otra (a todo el ancho). Se mide de verdad porque depende del ancho de la
@@ -244,7 +252,7 @@
       avatar(yo.icono, yo.campeon, 64, yo.muerto),
       h("div", null,
         h("div", { class: "heroe-nombre", text: yo.campeon }),
-        h("div", { class: "texto-2", text: [POS[yo.posicion], `Nivel ${yo.nivel}`, yo.runa].filter(Boolean).join(" · ") }),
+        h("div", { class: "texto-2", text: [POS[yo.posicion] || p.modo_nombre, `Nivel ${yo.nivel}`, yo.runa].filter(Boolean).join(" · ") }),
         yo.muerto
           ? h("div", { class: "etiqueta-muerto" }, h("span", { class: "punto enemigo" }), `Muerto · reapareces en ${yo.respawn} s`)
           : h("div", { class: "vida" },
@@ -252,6 +260,17 @@
                 h("div", { class: "vida-relleno " + nivelVida, style: `width:${pct}%` })),
               h("span", { class: "vida-texto", text: `Vida ${num(yo.vida)} / ${num(yo.vida_max)}` }))));
 
+    if (p.aram) {
+      // ARAM: sin CS ni visión (no cuentan en un solo carril) y sin rival directo: el valor se compara con el
+      // promedio de los enemigos, y lo que pasa en la pelea va en la tarjeta «La pelea».
+      const tilesAram = h("div", { class: "tiles tiles-4" },
+        tile("Tiempo de juego", p.minuto),
+        tile("KDA", `${yo.k}/${yo.d}/${yo.a}`, yo.kp != null ? `${yo.kp} % de participación` : null),
+        tile("Oro disponible", num(yo.oro), "lo gastas al morir"),
+        tile("Valor de objetos", num(yo.valor), p.enemigos.length ? delta(yo.valor - promedioValor(p.enemigos), "vs el promedio enemigo") : null));
+      cont.replaceChildren(heroe, tilesAram);
+      return;
+    }
     const csSub = yo.cs_min == null ? "meta desde el minuto 1"
       : h("span", null, `${nf1.format(yo.cs_min)}/min · `, delta(yo.cs_min - meta, `vs meta ${nf1.format(meta)}`, { formato: (v) => nf1.format(v) }));
     const tiles = h("div", { class: "tiles" },
@@ -265,6 +284,10 @@
   }
 
   function pintarDuelo(cont) {
+    if (S.partida.aram) {
+      pintarPelea(cont);
+      return;
+    }
     const { yo, rival } = S.partida;
     const titulo = h("h3", { class: "tarjeta-titulo", text: "Tu línea" });
     if (!yo || !rival) {
@@ -296,22 +319,68 @@
     cont.replaceChildren(titulo, cabecera, tabla);
   }
 
+  // ARAM: en vez de «Tu línea» (no hay rival directo), lo que decide una pelea de 5 contra 5. Todo sale del
+  // marcador que el juego muestra con Tab: quién está muerto y cuánto le falta, y qué enemigo está mejor equipado.
+  function veredictoNumeros(dif) {
+    if (dif >= 2) return [`Tu equipo tiene ${dif} jugadores más: buen momento para pelear o empujar la torre.`, "bueno"];
+    if (dif === 1) return ["Tu equipo tiene uno más: ventaja si pelean juntos.", "bueno"];
+    if (dif === 0) return ["Están parejos en número.", null];
+    if (dif === -1) return ["Tu equipo tiene uno menos: mejor no forzar la pelea.", "malo"];
+    return [`Tu equipo tiene ${-dif} menos: retrocede y espera a que reaparezcan.`, "malo"];
+  }
+
+  function pintarPelea(cont) {
+    const { aliados, enemigos } = S.partida;
+    const vivos = (lista) => lista.filter((j) => !j.muerto).length;
+    const va = vivos(aliados), ve = vivos(enemigos);
+    const [veredicto, tono] = veredictoNumeros(va - ve);
+    const lado = (lista, n, nombre, clase, derecha) => h("div", { class: "pelea-lado" + (derecha ? " derecha" : "") },
+      h("div", { class: "texto-2 chico" }, h("span", { class: "punto " + clase }), " ", nombre),
+      h("div", null, h("span", { class: "pelea-numero", text: n }), h("span", { class: "texto-2", text: ` de ${lista.length} vivos` })));
+    const muertos = (lista, titulo) => {
+      const m = lista.filter((j) => j.muerto).sort((a, b) => a.respawn - b.respawn);
+      return m.length ? h("div", { class: "pelea-muertos" },
+        h("span", { class: "texto-2 chico", text: titulo }),
+        h("ul", { class: "pelea-lista" }, m.map((j) => h("li", null, avatar(j.icono, j.campeon, 24, true),
+          h("span", { text: j.es_yo ? "Tú" : j.campeon }), h("span", { class: "texto-2", text: `${j.respawn} s` }))))) : null;
+    };
+    const fuerte = enemigos.length ? enemigos.reduce((a, b) => (b.valor > a.valor ? b : a)) : null;
+    cont.replaceChildren(...[  // sin los huecos (null) de las listas vacías
+      h("h3", { class: "tarjeta-titulo", text: "La pelea" }),
+      h("div", { class: "pelea-vivos" }, lado(aliados, va, "Tu equipo", "aliado", false),
+        h("span", { class: "texto-2", text: "vs" }), lado(enemigos, ve, "Enemigos", "enemigo", true)),
+      h("p", { class: "pelea-veredicto" },
+        tono ? h("span", { class: "flecha " + tono, "aria-hidden": "true", text: tono === "bueno" ? "▲" : "▼" }) : null,
+        h("span", { text: veredicto })),
+      muertos(enemigos, "Enemigos muertos"),
+      muertos(aliados, "Tu equipo, muertos"),
+      fuerte ? h("div", { class: "pelea-fuerte" },
+        avatar(fuerte.icono, fuerte.campeon, 36, fuerte.muerto),
+        h("div", null,
+          h("div", { class: "texto-2 chico", text: "El enemigo mejor equipado" }),
+          h("div", null, h("span", { class: "fuerte", text: fuerte.campeon }),
+            h("span", { class: "texto-2", text: ` · ${fuerte.k}/${fuerte.d}/${fuerte.a} · ${num(fuerte.valor)} de oro en objetos` })))) : null,
+    ].filter(Boolean));
+  }
+
   function pintarObjetivos(cont) {
     const eq = S.partida.equipos;
+    const aram = S.partida.aram;  // en ARAM no hay Barón, Heraldo, larvas ni dragones
     const conAtakhan = eq.aliado.atakhan + eq.enemigo.atakhan > 0;
-    const columnas = [["kills", "Kills"], ["torres", "Torres"], ["inhibidores", "Inhib."], ["barones", "Barón"], ["heraldos", "Heraldo"], ["larvas", "Larvas"]];
-    if (conAtakhan) columnas.push(["atakhan", "Atakhan"]);
+    const columnas = [["kills", "Kills"], ["torres", "Torres"], ["inhibidores", "Inhib."]];
+    if (!aram) columnas.push(["barones", "Barón"], ["heraldos", "Heraldo"], ["larvas", "Larvas"]);
+    if (conAtakhan && !aram) columnas.push(["atakhan", "Atakhan"]);
     const fila = (lado, nombre) => [
       h("tr", null, h("th", { scope: "row" }, h("span", { class: "punto " + lado }), " ", nombre),
         columnas.map(([k]) => h("td", { class: "num", text: num(eq[lado][k]) }))),
-      h("tr", null, h("td", { class: "dragones", colspan: columnas.length + 1 },
+      aram ? null : h("tr", null, h("td", { class: "dragones", colspan: columnas.length + 1 },
         "Dragones: ", eq[lado].dragones.length ? eq[lado].dragones.map((d) => h("span", { class: "chip-dragon", text: d })) : "ninguno")),
     ];
     const tabla = h("table", { class: "tabla objetivos-tabla" },
       h("thead", null, h("tr", null, h("th", { text: "" }), columnas.map(([, t]) => h("th", { class: "num", text: t })))),
       h("tbody", null, fila("aliado", "Tu equipo"), fila("enemigo", "Enemigos")));
     cont.replaceChildren(
-      h("h3", { class: "tarjeta-titulo", text: "Objetivos y marcador" }),
+      h("h3", { class: "tarjeta-titulo", text: aram ? "Marcador" : "Objetivos y marcador" }),
       tabla,
       h("div", { class: "comparadas" },
         barraComparada("Kills", eq.aliado.kills, eq.enemigo.kills),
@@ -358,7 +427,7 @@
             h("span", { class: "t", text: e.t }),
             h("span", { class: "punto " + (e.lado || "neutral") }),
             h("span", { class: "txt", title: e.texto, text: e.texto }))))
-        : h("p", { class: "texto-2", text: "Todavía no hay kills ni objetivos." }));
+        : h("p", { class: "texto-2", text: S.partida.aram ? "Todavía no hay kills ni torres." : "Todavía no hay kills ni objetivos." }));
   }
 
   // ---------------------------------------------------------------- gráfico de CS
@@ -776,7 +845,7 @@
     }
     const conResultado = H.filter((p) => p.resultado);
     const victorias = conResultado.filter((p) => p.resultado === "Victoria").length;
-    const conCs = H.filter((p) => p.cs_min != null);
+    const conCs = H.filter((p) => p.cs_min != null && !p.aram);  // el CS de ARAM no se compara con la meta
     const kdaMedio = H.reduce((s, p) => s + (p.k + p.a) / Math.max(1, p.d), 0) / H.length;
     const fecha = (iso) => new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const tiles = h("div", { class: "tiles historial-tiles" },
@@ -785,19 +854,20 @@
         conResultado.length ? `${victorias} de ${conResultado.length} con resultado` : "sin resultados registrados"),
       tile("KDA medio", nf1.format(kdaMedio), "(kills + asistencias) / muertes"),
       tile("CS por minuto medio", conCs.length ? nf1.format(conCs.reduce((s, p) => s + p.cs_min, 0) / conCs.length) : "—",
-        `tu meta: ${nf1.format(S.ajustes.meta_cs)}`));
+        `en la Grieta · tu meta: ${nf1.format(S.ajustes.meta_cs)}`));
     const tabla = h("div", { class: "tarjeta" }, h("table", { class: "tabla" },
-      h("thead", null, h("tr", null, ["Fecha", "Campeón", "Rol", "Resultado", "KDA", "CS/min", "Visión", "Duración", "Reporte"].map((t, i) => h("th", { class: i >= 4 && i < 8 ? "num" : null, text: t })))),
+      h("thead", null, h("tr", null, ["Fecha", "Campeón", "Modo", "Rol", "Resultado", "KDA", "CS/min", "Visión", "Duración", "Reporte"].map((t, i) => h("th", { class: i >= 5 && i < 9 ? "num" : null, text: t })))),
       h("tbody", null, H.map((p) => h("tr", null,
         h("td", { text: fecha(p.fecha) }),
         h("td", null, h("div", { class: "campeon", style: "display:flex;gap:8px;align-items:center" }, avatar(p.icono, p.campeon, 24), h("span", { text: p.campeon || "?" }))),
+        h("td", { text: p.modo_nombre || "—" }),
         h("td", { text: POS[p.posicion] || "—" }),
         h("td", null, p.resultado
           ? h("span", { class: "resultado" }, h("span", { class: "punto " + (p.resultado === "Victoria" ? "victoria" : "derrota") }), p.resultado)
           : h("span", { class: "texto-2", text: "Sin resultado" })),
         h("td", { class: "num", text: `${p.k}/${p.d}/${p.a}` }),
-        h("td", { class: "num", text: p.cs_min != null ? nf1.format(p.cs_min) : "—" }),
-        h("td", { class: "num", text: num(p.vision) }),
+        h("td", { class: "num", text: p.cs_min != null && !p.aram ? nf1.format(p.cs_min) : "—", title: p.aram ? "En ARAM no se mide" : null }),
+        h("td", { class: "num", text: p.aram ? "—" : num(p.vision), title: p.aram ? "En ARAM no se mide" : null }),
         h("td", { class: "num", text: p.duracion || "—" }),
         h("td", { class: "celda-reporte" }, p.reporte
           ? [h("button", { class: "boton-texto", onclick: () => abrirReporte(p.id), title: "Abrir el reporte en tu navegador", text: "Ver" }),

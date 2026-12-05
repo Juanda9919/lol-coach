@@ -4,8 +4,8 @@ con salida estructurada. Los prompts y el esquema están en prompts.py.
 
 import json
 
-from .prompts import (ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_COACH, SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA,
-                      contenido_coach, contenido_win, validar_reporte, validar_win)
+from .prompts import (ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach,
+                      contenido_win, system_coach, validar_reporte, validar_win)
 
 try:
     import anthropic
@@ -108,11 +108,11 @@ def comprobar_acceso(cliente, modelo):
         raise _traducir(e, modelo) from e
 
 
-def consultar_coach(cliente, modelo, esfuerzo, resumen, motivo, nota, consejo_anterior, perfil=None):
+def consultar_coach(cliente, modelo, esfuerzo, resumen, motivo, nota, consejo_anterior, perfil=None, aram=False):
     """Consejo automático con el formato AHORA/OPCIONES/COMPRA/OJO/VOZ. Devuelve (texto, uso)."""
     try:
         resp = cliente.beta.messages.create(
-            system=SYSTEM_COACH,
+            system=system_coach(aram),
             messages=[{"role": "user", "content": contenido_coach(resumen, motivo, nota, consejo_anterior, perfil)}],
             **_parametros(modelo, esfuerzo),
         )

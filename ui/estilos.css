@@ -193,6 +193,17 @@ select option { background: var(--superficie); }
 .duelo-lado.derecha { text-align: right; }
 .duelo th[scope="row"] { color: var(--texto-2); font-weight: 500; }
 
+/* ARAM: la tarjeta «La pelea» (en lugar de «Tu línea») */
+.pelea-vivos { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 10px; }
+.pelea-vivos > .texto-2 { padding-bottom: 6px; }
+.pelea-lado.derecha { text-align: right; }
+.pelea-numero { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.pelea-veredicto { display: flex; gap: 6px; align-items: baseline; margin: 10px 0 0; font-size: 13px; }
+.pelea-muertos { margin-top: 12px; }
+.pelea-lista { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.pelea-lista li { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.pelea-fuerte { display: flex; align-items: center; gap: 10px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--borde); }
+
 .objetivos-tabla td.dragones { font-size: 12px; color: var(--texto-2); }
 .chip-dragon { display: inline-block; padding: 1px 8px; margin: 2px 4px 2px 0; border-radius: 999px; background: var(--superficie-3); color: var(--texto); font-size: 12px; }
 .comparadas { display: grid; gap: 12px; margin-top: 14px; }
@@ -551,8 +562,12 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
 .tt-valor { font-weight: 700; color: var(--texto); font-variant-numeric: tabular-nums; min-width: 3ch; }
 .tt-etiqueta { color: var(--texto-2); }
 
+/* ARAM muestra 4 fichas (sin CS ni visión): en una fila si hay sitio, si no de a dos (como las 6 de la Grieta de a 3). */
+.tiles.tiles-4:not(.historial-tiles):not(.perfil-tiles) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
 @media (max-width: 1500px) {
   .tiles:not(.historial-tiles):not(.perfil-tiles) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tiles.tiles-4:not(.historial-tiles):not(.perfil-tiles) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1250px) {
   .cuerpo { grid-template-columns: minmax(0, 1fr) 360px; }

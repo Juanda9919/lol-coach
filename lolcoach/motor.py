@@ -270,10 +270,13 @@ class Motor:
 
     def _consultar(self, ia, resumen, est, motivo, id_partida):
         yo = (self.ultimo or {}).get("yo") or {}
-        perfil = self._obtener_perfil(yo, False)
+        aram = bool(est.get("aram"))
+        # En ARAM, sin tu nota ni tu perfil: los escribes pensando en la Grieta ("quiero mejorar mi farmeo") y con
+        # eso a la vista un modelo pequeño vuelve a hablar de líneas y de CS.
+        perfil = None if aram else self._obtener_perfil(yo, False)
+        nota = None if aram else self._ajustes["nota"]
         try:
-            texto, uso = ia.coach(ESFUERZO_COACH, resumen, motivo, self._ajustes["nota"], self._coach.get("anterior"),
-                                  perfil)
+            texto, uso = ia.coach(ESFUERZO_COACH, resumen, motivo, nota, self._coach.get("anterior"), perfil, aram)
         except ErrorIA as e:
             if e.fatal:
                 log.warning("Coach automático en pausa hasta que cambien los ajustes: %s", e)

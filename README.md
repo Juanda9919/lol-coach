@@ -7,6 +7,10 @@ muestra en una ventana:
 - **Partida**: tu campeón, KDA, CS por minuto contra tu meta, oro, valor de objetos y visión;
   la comparación con tu rival de línea; objetivos y marcador de cada equipo; un gráfico de tu CS
   contra la meta; los dos equipos con objetos y valor; y los últimos eventos.
+  **En ARAM** (también ARAM: Caos) la pestaña cambia: sin CS, visión ni rival de línea; en su lugar,
+  **La pelea**: cuántos están vivos en cada equipo, quién está muerto y cuánto le falta, y el enemigo
+  mejor equipado. El marcador solo trae kills, torres e inhibidores, y el coach da consejos de pelea
+  en equipo (nada de farmear, dragones ni volver a base).
 - **Win conditions**: la IA analiza las dos composiciones: cómo gana cada equipo, tu plan,
   las amenazas para tu campeón y quién va mejor en juego temprano, medio y tardío.
   Se generan solas al empezar la partida y puedes actualizarlas cuando quieras.

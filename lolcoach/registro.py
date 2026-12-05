@@ -5,6 +5,7 @@ import threading
 from datetime import datetime
 
 from . import CARPETA_PARTIDAS
+from .analisis import modo_es_aram, nombre_modo
 from .reporte import existentes
 
 RUTA_HISTORIAL = CARPETA_PARTIDAS / "historial.jsonl"
@@ -33,7 +34,8 @@ def agregar_historial(entrada):
 
 
 def leer_historial(limite=100):
-    """Las últimas partidas terminadas, la más reciente primero, con "reporte": True si tienen reporte."""
+    """Las últimas partidas terminadas, la más reciente primero, con "reporte": True si tienen reporte y el nombre
+    del modo ("ARAM: Caos"). Las guardadas antes de que se anotara "aram" lo deducen de su modo."""
     try:
         lineas = RUTA_HISTORIAL.read_text(encoding="utf-8").splitlines()
     except FileNotFoundError:
@@ -47,4 +49,6 @@ def leer_historial(limite=100):
     con_reporte = existentes()
     for p in partidas:
         p["reporte"] = p.get("id") in con_reporte
+        p["aram"] = bool(p.get("aram")) or modo_es_aram(p.get("modo"))
+        p["modo_nombre"] = nombre_modo(p.get("modo")) if p.get("modo") else ""
     return partidas[-limite:][::-1]
