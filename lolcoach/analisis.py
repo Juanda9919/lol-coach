@@ -302,12 +302,15 @@ def perfil_dano(enemigos, dd):
     return fisicos, magicos, tanques, defensa
 
 
-def claves(data, dd=None, con_compras=True):
+def claves(data, dd=None, con_compras=True, salida=None):
     """Lo más importante, ya calculado, para el principio del resumen.
 
     Un modelo pequeño se equivoca mucho si tiene que deducir de las tablas quién es el jugador, quién es su
     rival o quién va mejor; con esto solo tiene que leerlo. Todo sale de lo que el jugador ve en el juego
     (el marcador con Tab y la tienda), nada de cooldowns ni avisos de picos de poder.
+
+    Con salida (un dict), deja en salida["compra"] lo que puede comprar, para corregir el consejo y la voz
+    (ver prompts.ajustar_compra): {"objetos": [{"nombre", "costo"}], "ya": bool, "nada": razón o None}.
     """
     c = Contexto(data)
     if not c.yo:
@@ -393,11 +396,15 @@ def claves(data, dd=None, con_compras=True):
         if partes:
             l.append(f"- Equipo enemigo: {'; '.join(partes)}. Conclusión: {conclusion}.")
 
-    if dd and dano and con_compras:
-        mios =[i.get("itemID") for i in c.yo.get("items", []) if i.get("slot") != 6]  # el 6 es el trinket
+    if dd and dano and con_compras and (dd.listo.is_set() and dd.version):
+        mios = [i.get("itemID") for i in c.yo.get("items", []) if i.get("slot") != 6]  # el 6 es el trinket
         usa_mana = (c.ap.get("championStats", {}).get("resourceType") or "").upper() == "MANA"
         sugerencias = dd.compras(yo["oro"], mios, dano, dd.etiquetas(interno), usa_mana=usa_mana,
                                  defensa=defensa, mapa=c.gd.get("mapNumber") or 11)
+        # En ARAM solo se compra al morir (o en la plataforma, al empezar).
+        ya = not aram or yo["muerto"] or c.segundos < 60
+        compra = {"objetos": [{"nombre": o["nombre"], "costo": o["costo"]} for o in sugerencias],
+                  "ya": ya, "nada": None}
         if sugerencias:
             textos = []
             for o in sugerencias:
@@ -406,14 +413,22 @@ def claves(data, dd=None, con_compras=True):
                     detalle += "; más barato por componentes que ya llevas"
                 if o["hacia"]:
                     detalle += f"; camino a {o['hacia']}, que usa algo que ya llevas"
-                textos.append(f"{o['nombre']} {o['costo']}" + (f" ({detalle.strip('; ')})" if detalle else ""))
-            # En ARAM solo se compra al morir (o en la plataforma, al empezar).
-            ya = not aram or yo["muerto"] or c.segundos < 60
+                textos.append(f"{o['nombre']} por {o['costo']} de oro" + (f" ({detalle.strip('; ')})" if detalle else ""))
             cuando = "puedes comprar ya" if ya else "la próxima vez que mueras podrás comprar"
-            l.append(f"- Con tus {yo['oro']} de oro {cuando}: {'; '.join(textos)}. "
-                     "Si nada de eso te sirve, junta oro para tu próximo objeto.")
-        elif dd.listo.is_set() and dd.version:
-            l.append(f"- Con {yo['oro']} de oro todavía no alcanza para ningún objeto útil: junta más.")
+            l.append(f"- Con tus {yo['oro']} de oro {cuando}: {'; '.join(textos)}."
+                     + (" El primero es el que más te conviene." if len(textos) > 1 else ""))
+        else:
+            # Sin nada que comprar, la razón exacta: con el inventario lleno, "junta más oro" no sirve de nada.
+            if len(mios) >= 6 and all(dd.tipo_objeto(i) for i in mios):
+                compra["nada"] = "ya tienes los 6 espacios con objetos terminados"
+            elif len(mios) >= 6:
+                compra["nada"] = (f"tienes los 6 espacios ocupados y con {yo['oro']} de oro todavía no alcanza para "
+                                  "terminar lo que llevas")
+            else:
+                compra["nada"] = f"con {yo['oro']} de oro todavía no alcanza para ningún objeto útil"
+            l.append(f"- Nada que comprar: {compra['nada']}.")
+        if salida is not None:
+            salida["compra"] = compra
     return l
 
 
@@ -435,7 +450,8 @@ def resumir(data, dd=None):
              + (" (ARAM: un solo carril en el Abismo de los Lamentos, peleas de 5 contra 5)" if aram else ""))
     l.append(f"Marcador de kills: mi equipo {kills(c.aliados) + (kills([yo]) if yo else 0)} - enemigos {kills(c.enemigos)}")
 
-    lista = claves(data, dd)
+    info = {}
+    lista = claves(data, dd, salida=info)
     if lista:
         l.append("")
         l.append("CLAVES (calculadas por la app a partir de los datos; son correctas, úsalas tal cual):")
@@ -481,6 +497,7 @@ def resumir(data, dd=None):
         "segundos": c.segundos,
         "terminada": c.fin.get("Result", "terminada") if c.fin else None,
         "aram": aram,
+        "compra": info.get("compra"),  # None si no se sabe (sin los datos de la tienda)
     }
     return "\n".join(l), estado
 

@@ -13,7 +13,7 @@ from .analisis import Contexto, composiciones, entrada_historial, estadisticas, 
 from .bitacora import Bitacora, datos_finales
 from .claude import AYUDA_CREDENCIALES
 from .juego import leer_partida_en_vivo
-from .prompts import ErrorIA, frase_hablada, separar_voz
+from .prompts import ErrorIA, ajustar_compra, frase_hablada, separar_voz
 from .registro import RegistroPartida, agregar_historial, leer_historial
 from .reporte import nuevo_id
 from .voz import hablar
@@ -291,6 +291,10 @@ class Motor:
             log.info("El consejo del minuto %s llegó tarde (ya es otra partida): se descarta", est["minuto"])
             return
 
+        # La compra se corrige con lo que calculó la app: el modelo pequeño a veces dice que no hay nada que
+        # comprar con oro de sobra, o "junta oro" con el inventario lleno.
+        texto = ajustar_compra(texto, est.get("compra"))
+        previo = self._coach.get("anterior")
         sin_voz, _ = separar_voz(texto)
         consejo = {"id": uuid.uuid4().hex[:12], "minuto": est["minuto"], "motivo": motivo, "texto": sin_voz}
         self._coach["anterior"] = texto
@@ -301,8 +305,8 @@ class Motor:
                                    consejo=texto, **uso)
         log.info("Consejo del minuto %s mostrado en el chat", est["minuto"])
         if self._ajustes["voz"]:
-            hablar(frase_hablada(texto, self._ajustes["voz_largo"]), self._ajustes["voz_id"],
-                   self._ajustes["voz_velocidad"])
+            hablar(frase_hablada(texto, self._ajustes["voz_largo"], est.get("compra"), previo),
+                   self._ajustes["voz_id"], self._ajustes["voz_velocidad"])
 
     # -- win conditions ------------------------------------------------------
 

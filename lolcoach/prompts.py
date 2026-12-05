@@ -2,7 +2,9 @@
 win conditions, el error común, cómo se arma cada consulta y qué se lee en voz alta.
 """
 
+import difflib
 import re
+import unicodedata
 
 REGLAS_RIOT = (
     "No estimes ni sigas los cooldowns de hechizos de invocador ni de definitivas enemigas, no avises "
@@ -21,7 +23,7 @@ Reglas:
 - Ten en cuenta su rol, su campeón, sus objetos y cómo va frente a su rival directo.
 - Las torres e inhibidores ya vienen marcados como aliados o enemigos respecto al jugador.
 - Si el jugador acaba de morir, céntrate en qué comprar y qué hacer al reaparecer.
-- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos con su nombre exacto; si ninguno encaja, dile que junte oro. No nombres objetos que no estén en el resumen.
+- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen.
 - Si te pasan tu consejo anterior, no lo repitas igual: actualízalo con lo que cambió.
 - Si recibes el PERFIL DEL JUGADOR (su rango y sus partidas anteriores, de la API oficial de Riot), úsalo para ajustar el consejo a su nivel y a su experiencia con el campeón (por ejemplo, si muere mucho o farmea poco). No lo confundas con el estado de esta partida.
 
@@ -51,7 +53,7 @@ Reglas:
 - {REGLAS_RIOT}
 - Piensa en los próximos 30 a 60 segundos de pelea en equipo.
 - Si el jugador acaba de morir, céntrate en qué comprar ahora y en qué hacer al reaparecer.
-- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos con su nombre exacto; si ninguno encaja, dile que junte oro. No nombres objetos que no estén en el resumen.
+- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen.
 - Si te pasan tu consejo anterior, no lo repitas igual: actualízalo con lo que cambió.
 
 Responde exactamente con este formato de siete líneas, con dos opciones (A y B), en español y sin markdown:
@@ -276,19 +278,29 @@ OJO: Sin guardianes en el río eres fácil de emboscar; no avances sin visión.
 VOZ: Vas por delante en oro: empuja la línea y luego vuelve a comprar."""
 
 
-def _frase(prefijo, texto):
-    """'Compra: X.' sin repetir la palabra si la IA ya empezó así ('Compra Tiamat')."""
-    texto = texto.strip().rstrip(" .;:,")
-    if prefijo and not texto.lower().startswith(prefijo.lower()):
-        texto = f"{prefijo}: {texto}"
-    return texto + "."
+def _sin_tildes(texto):
+    """Minúsculas y sin tildes, para encontrar un nombre aunque la IA lo escriba un poco distinto."""
+    texto = unicodedata.normalize("NFD", texto.lower().replace("’", "'"))
+    return "".join(ch for ch in texto if unicodedata.category(ch) != "Mn")
 
 
-def frase_hablada(consejo, largo="media"):
-    """El texto que se lee en voz alta de un consejo automático (ver LARGOS_VOZ), o None.
-    Sale de las líneas que la IA ya escribió, así que no cuesta ni tarda más."""
+def objetos_nombrados(texto, nombres):
+    """Los nombres de la lista que aparecen en el texto, en el orden en que aparecen. Busca primero los
+    más largos, para que «Botas» no cuente dentro de «Botas de Mercurio»."""
+    texto, ocupado, hallados = _sin_tildes(texto), [], []
+    for nombre in sorted(set(nombres), key=len, reverse=True):
+        for m in re.finditer(r"(?<!\w)" + re.escape(_sin_tildes(nombre)) + r"(?!\w)", texto):
+            if not any(m.start() < fin and inicio < m.end() for inicio, fin in ocupado):
+                ocupado.append((m.start(), m.end()))
+                hallados.append((m.start(), nombre))
+                break
+    return [nombre for _, nombre in sorted(hallados)]
+
+
+def _campos(consejo):
+    """({"AHORA": ..., "COMPRA": ..., "OJO": ..., "VOZ": ...}, [(letra, opción)]) de un consejo."""
     campos, opciones = {}, []
-    for linea in consejo.splitlines():
+    for linea in (consejo or "").splitlines():
         linea = re.sub(r"[*_#`]", "", linea).strip()
         opcion = re.match(r"[-•]?\s*([AB])[).:]\s+(.+)", linea)
         if opcion:
@@ -298,13 +310,85 @@ def frase_hablada(consejo, largo="media"):
         clave = clave.strip().upper()
         if clave in ("AHORA", "COMPRA", "OJO", "VOZ") and resto.strip():
             campos[clave] = resto.strip()
+    return campos, opciones
+
+
+def ajustar_compra(consejo, compra):
+    """Corrige la línea COMPRA del consejo con lo que calculó la app (est["compra"] de analisis.resumir).
+
+    El modelo local a veces dice «no hay objetos disponibles» con oro de sobra, o «junta más oro» con el
+    inventario lleno. Si no hay nada que comprar, la línea dice por qué; si la IA no nombró ninguno de los
+    objetos que puede pagar, se pone el que más le conviene. Sin esos datos (compra None) no se toca nada.
+    """
+    if not compra:
+        return consejo
+    lineas = consejo.splitlines()
+    for i, linea in enumerate(lineas):
+        clave, _, resto = re.sub(r"[*_#`]", "", linea).strip().partition(":")
+        if clave.strip().upper() != "COMPRA":
+            continue
+        if not compra["objetos"]:
+            lineas[i] = f"COMPRA: Nada por ahora, porque {compra['nada']}."
+        elif not objetos_nombrados(resto, [o["nombre"] for o in compra["objetos"]]):
+            mejor = compra["objetos"][0]
+            cuando = "" if compra["ya"] else ", cuando mueras"
+            lineas[i] = f"COMPRA: {mejor['nombre']} ({mejor['costo']} de oro){cuando}."
+        break
+    return "\n".join(lineas)
+
+
+# Líneas COMPRA que no recomiendan nada («Ninguno, junta más oro», «No hay objetos disponibles con 0 de oro»).
+NADA_QUE_COMPRAR = re.compile(r"^(nada|ningun[oa]?|no)\b|no hay objetos|no (te )?alcanza|no tienes (suficiente )?oro")
+
+
+def _compra_hablada(texto, compra):
+    """La parte de la compra que se lee en voz alta: solo nombres de objetos, sin precios ni estadísticas.
+    None si no hay nada que comprar: oír «Compra: no puedes comprar» confunde más de lo que ayuda."""
+    if compra is not None:
+        nombres = objetos_nombrados(texto, [o["nombre"] for o in compra["objetos"]])[:2]
+        if not nombres:
+            return None
+        lista = " o ".join(nombres)
+        return f"Compra: {lista}." if compra["ya"] else f"Cuando mueras, compra {lista}."
+    # Sin los datos de la tienda: lo que escribió la IA, sin lo que no se entiende de oído.
+    if NADA_QUE_COMPRAR.search(_sin_tildes(texto.strip())):
+        return None
+    texto = re.sub(r"\([^)]*\)", "", texto)                   # estadísticas entre paréntesis
+    texto = re.split(r"\s+[-–—]\s+", texto)[0]                # el porqué, después del guion
+    texto = re.sub(r"\s*\b\d+(\s+de)?(\s+oro)?\b", "", texto)  # precios
+    return _frase("Compra", texto) if texto.strip(" .;:,") else None
+
+
+def _parecidas(a, b):
+    return difflib.SequenceMatcher(None, _sin_tildes(a), _sin_tildes(b)).ratio() >= 0.85
+
+
+def _frase(prefijo, texto):
+    """'Compra: X.' sin repetir la palabra si la IA ya empezó así ('Compra Tiamat')."""
+    texto = texto.strip().rstrip(" .;:,")
+    if prefijo and not texto.lower().startswith(prefijo.lower()):
+        texto = f"{prefijo}: {texto}"
+    return texto + "."
+
+
+def frase_hablada(consejo, largo="media", compra=None, anterior=None):
+    """El texto que se lee en voz alta de un consejo automático (ver LARGOS_VOZ), o None.
+    Sale de las líneas que la IA ya escribió, así que no cuesta ni tarda más.
+
+    compra: est["compra"] de analisis.resumir, para leer solo objetos que de verdad puede pagar.
+    anterior: el consejo anterior; si la prioridad (AHORA) es casi la misma, no se vuelve a leer.
+    """
+    campos, opciones = _campos(consejo)
     if largo == "corta" or "AHORA" not in campos:
         return campos.get("VOZ") or campos.get("AHORA")
-    partes = [_frase("", campos["AHORA"])]
+    partes = []
+    previa = _campos(anterior)[0].get("AHORA")
+    if not (previa and _parecidas(campos["AHORA"], previa)):
+        partes.append(_frase("", campos["AHORA"]))
     if largo == "completa":
         partes += [_frase(f"Opción {letra}", texto) for letra, texto in opciones]
     if "COMPRA" in campos:
-        partes.append(_frase("Compra", campos["COMPRA"]))
+        partes.append(_compra_hablada(campos["COMPRA"], compra))
     if "OJO" in campos:
         partes.append(_frase("Ojo", campos["OJO"]))
-    return " ".join(partes)
+    return " ".join(p for p in partes if p) or None
