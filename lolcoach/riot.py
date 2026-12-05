@@ -353,7 +353,7 @@ def detalle_partida(cliente, id_partida, dd=None):
         "aram": aram, "grieta": grieta,
         "rehecha": any((p.get("stats") or {}).get("gameEndedInEarlySurrender") for p in juego["participants"]),
         "equipos": equipos,
-        "yo": {"nota": yo["nota"], "puntos": yo["puntos"], "razones": yo.get("razones"),
+        "yo": {"nota": yo["nota"], "puntos": yo["puntos"], "razones": yo.get("razones"), "escala": notas.escala(),
                "campeon": yo["campeon"], "icono": yo["icono"], "victoria": yo["victoria"]} if yo else None,
     }
 

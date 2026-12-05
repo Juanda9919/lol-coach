@@ -125,7 +125,9 @@ datos a ningún sitio.
   leer): compara a cada campeón con los otros 9 de la partida en KDA, participación en kills, daño o
   aguante (lo mejor de los dos, para que los tanques no salgan mal), oro, CS y visión (solo en la
   Grieta), objetivos y control de masas, y suma 5 puntos por ganar. Los soportes pesan más la visión
-  y el control que el CS. Para tu campeón dice qué subió y qué bajó la nota.
+  y el control que el CS. Para tu campeón muestra los puntos (de 0 a 100), cuántos le faltan para
+  la letra siguiente y qué subió y qué bajó la nota, con tu puesto entre los 10. Tu equipo aparece
+  primero.
 - Riot no da soporte oficial a esta API local para aplicaciones de terceros (un parche puede
   cambiarla), aunque su política acepta que veas tus propias estadísticas e historial. La usan
   también apps como Porofessor o Blitz. Si un parche la rompe, la app sigue funcionando sin perfil.

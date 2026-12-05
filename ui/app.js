@@ -907,39 +907,68 @@
     const todos = d.equipos.flatMap((e) => e.jugadores);
     const maxDano = Math.max(1, ...todos.map((j) => j.dano));
     const minutos = Math.max(1, d.duracion / 60);
+    const resultado = (victoria) => (d.rehecha ? "Rehecha" : victoria ? "Victoria" : "Derrota");
+    const claseResultado = (victoria) => (d.rehecha ? "rehecha" : victoria ? "victoria" : "derrota");
 
-    // Cabecera: tu nota grande y por qué.
+    // Arriba: tu nota y la partida; debajo, lo que más la subió y lo que más la bajó.
     const yo = d.yo;
-    const razon = (r) => h("li", null, h("span", { class: "fuerte", text: r.medida }), `: ${r.valor} `,
-      h("span", { class: "texto-2", text: `(${r.puesto}.º de ${r.de})` }));
-    const cabecera = yo
-      ? h("div", { class: "dp-cab" },
-        insigniaNota(yo.nota, yo.puntos, true),
-        h("div", { class: "dp-cab-texto" },
-          h("div", { class: "dp-titulo", text: `Tu nota: ${yo.nota} · ${yo.puntos} de 100` }),
-          h("div", { class: "texto-2", text: `${d.rehecha ? "Rehecha" : yo.victoria ? "Victoria" : "Derrota"} con ${yo.campeon} · ${d.cola} · ${mmss(d.duracion)}` }),
-          h("p", { class: "texto-2 dp-aviso", text: "La calcula LoL Coach comparándote con los otros 9 jugadores de la partida (KDA, participación en kills, daño o aguante, oro"
-            + (d.aram ? "" : ", CS, visión") + ", objetivos y control). No es la nota oficial de Riot." })),
-        yo.razones ? h("div", { class: "dp-razones" },
-          yo.razones.fuertes.length ? h("div", null, h("div", { class: "dp-razones-titulo bueno", text: "Lo mejor" }), h("ul", null, yo.razones.fuertes.map(razon))) : null,
-          yo.razones.flojas.length ? h("div", null, h("div", { class: "dp-razones-titulo flojo", text: "A mejorar" }), h("ul", null, yo.razones.flojas.map(razon))) : null) : null)
-      : null;
+    let resumen = null;
+    if (yo) {
+      const escala = yo.escala || [];
+      const siguiente = escala.find((e) => yo.puntos < e.desde);
+      const faltan = siguiente && siguiente.desde - yo.puntos;
+      const razon = (r) => h("li", { class: "dp-razon" },
+        h("span", { class: "dp-razon-texto" }, h("span", { class: "dp-razon-medida", text: r.medida }),
+          r.detalle ? h("span", { class: "dp-razon-detalle", text: r.detalle }) : null),
+        h("span", { class: "dp-razon-valor", text: r.valor }),
+        h("span", { class: "dp-puesto", title: `Puesto ${r.puesto} de los ${r.de} jugadores de la partida`, text: `${r.puesto}.º de ${r.de}` }));
+      const grupo = (titulo, clase, lista) => (lista && lista.length
+        ? h("section", { class: `dp-razones-grupo ${clase}` }, h("h4", { class: "dp-razones-titulo", text: titulo }), h("ul", null, lista.map(razon)))
+        : null);
+      const razones = yo.razones ? [grupo("Lo mejor", "bueno", yo.razones.fuertes), grupo("A mejorar", "flojo", yo.razones.flojas)].filter(Boolean) : [];
+      resumen = [
+        h("div", { class: "dp-cab" },
+          insigniaNota(yo.nota, yo.puntos, true),
+          h("div", { class: "dp-cab-texto" },
+            h("div", { class: "dp-titulo" }, h("span", { class: `dp-resultado-texto ${claseResultado(yo.victoria)}`, text: resultado(yo.victoria) }), ` con ${yo.campeon}`),
+            h("div", { class: "dp-meta", text: [d.cola, mmss(d.duracion), d.fecha ? fechaCorta(d.fecha) : null].filter(Boolean).join(" · ") })),
+          h("div", { class: "dp-puntos" },
+            h("div", { class: "dp-puntos-num" }, h("strong", { text: yo.puntos }), h("span", { class: "texto-2", text: "de 100" }),
+              h("span", { class: "dp-puntos-falta", text: siguiente ? `A ${faltan} ${faltan === 1 ? "punto" : "puntos"} de la ${siguiente.letra}` : "La nota más alta" })),
+            h("div", { class: "dp-medidor", role: "img", "aria-label": `${yo.puntos} de 100 puntos` },
+              h("span", { class: `dp-medidor-relleno ${CLASE_NOTA[yo.nota] || ""}`, style: `width:${yo.puntos}%` }),
+              escala.map((e) => h("span", { class: "dp-medidor-marca", style: `left:${e.desde}%`, title: `${e.letra} desde ${e.desde}` }))),
+            h("div", { class: "dp-puntos-aviso", text: "Nota de LoL Coach, no la oficial de Riot" }))),
+        razones.length ? h("div", { class: "dp-razones" }, razones) : null,
+      ];
+    }
 
     // [clave, título, ayuda]: la clave da el ancho fijo de la columna, igual en los dos equipos.
-    const columnas = [["campeon", "Campeón"], ["nota", "Nota"], ["kda", "KDA"], ["kills", "P. en kills", "Participación en las kills de su equipo"],
+    const columnas = [["nota", "Nota"], ["campeon", "Campeón"], ["kda", "KDA"], ["kills", "P. en kills", "Participación en las kills de su equipo"],
       ["dano", "Daño", "Daño a campeones"], ["oro", "Oro", "Oro ganado"], ["cs", "CS"], d.aram ? null : ["vision", "Visión"], ["objetos", "Objetos"]].filter(Boolean);
     const NUMERICAS = new Set(["kda", "kills", "dano", "oro", "cs", "vision"]);
+    const plural = (n, uno, varios) => `${n === 1 ? uno : varios}`;
     const equipo = (e) => {
       const kills = Math.max(1, e.k);
-      const objetivos = [`Torres ${e.torres}`, `Inhibidores ${e.inhibidores}`];
-      if (d.grieta) objetivos.push(`Dragones ${e.dragones}`, `Barones ${e.barones}`, `Heraldos ${e.heraldos}`, `Larvas ${e.larvas}`);
+      // Cada dato con el número destacado y lo que es al lado.
+      const dato = (valor, rotulo, ayuda) => h("span", { class: "dp-dato", title: ayuda || null }, h("strong", { text: valor }), rotulo);
+      const datos = [
+        dato(`${e.k}/${e.d}/${e.a}`, "K/D/A", "Asesinatos, muertes y asistencias de todo el equipo"),
+        dato(miles(e.oro), "de oro"),
+        dato(e.torres, plural(e.torres, "torre", "torres")),
+        dato(e.inhibidores, plural(e.inhibidores, "inhibidor", "inhibidores")),
+      ];
+      if (d.grieta) {
+        datos.push(dato(e.dragones, plural(e.dragones, "dragón", "dragones")), dato(e.barones, plural(e.barones, "barón", "barones")),
+          dato(e.heraldos, plural(e.heraldos, "heraldo", "heraldos")), dato(e.larvas, plural(e.larvas, "larva", "larvas")));
+      }
       const fila = (j) => h("tr", { class: j.yo ? "dp-yo" : null },
+        h("td", null, insigniaNota(j.nota, j.puntos)),
         h("td", null, h("div", { class: "dp-campeon" },
           h("span", { class: "dp-avatar" }, avatar(j.icono, j.campeon, 32), j.nivel ? h("span", { class: "dp-nivel", text: j.nivel }) : null),
           h("span", { class: "dp-iconos" }, j.hechizos.map((x) => iconoChico(S.ddv ? `${DD}/cdn/${S.ddv}/img/spell/${encodeURIComponent(x.id)}.png` : null, x.nombre))),
           j.runas.length ? h("span", { class: "dp-iconos dp-runas" }, j.runas.map((x) => iconoChico(`${DD}/cdn/img/${x.icono}`, x.nombre))) : null,
           h("span", { class: "dp-nombre" }, h("span", { text: j.campeon, title: j.campeon }), j.yo ? h("span", { class: "dp-tu", text: "Tú" }) : null))),
-        h("td", null, insigniaNota(j.nota, j.puntos)),
         h("td", { class: "num" }, h("div", { text: `${j.k}/${j.d}/${j.a}` }), h("div", { class: "texto-2 dp-sub", text: `${nf1.format((j.k + j.a) / Math.max(1, j.d))} KDA` })),
         h("td", { class: "num", text: `${Math.round((100 * (j.k + j.a)) / kills)} %` }),
         h("td", { class: "num" }, h("div", { text: num(j.dano) }),
@@ -948,20 +977,27 @@
         h("td", { class: "num" }, h("div", { text: num(j.cs) }), h("div", { class: "texto-2 dp-sub", text: `${nf1.format(j.cs / minutos)}/min` })),
         d.aram ? null : h("td", { class: "num", text: num(j.vision) }),
         h("td", null, h("div", { class: "objetos" }, j.objetos.map((o) => (o ? objeto(o) : h("span", { class: "objeto objeto-vacio", "aria-hidden": "true" }))))));
-      return h("section", { class: `dp-equipo dp-${e.lado}`, "aria-label": `Equipo ${e.lado}` },
+      const nombre = e.mio ? "Tu equipo" : "Rivales";
+      return h("section", { class: `dp-equipo ${e.mio ? "dp-mio" : "dp-rival"}`, "aria-label": `${nombre}, lado ${e.lado}` },
         h("div", { class: "dp-equipo-cab" },
-          h("span", { class: "dp-lado", text: `Equipo ${e.lado}${e.mio ? " · tu equipo" : ""}` }),
-          h("span", { class: "resultado" }, h("span", { class: "punto " + (e.victoria ? "victoria" : "derrota") }), e.victoria ? "Victoria" : "Derrota"),
-          h("span", { class: "texto-2", text: `${e.k}/${e.d}/${e.a} · ${miles(e.oro)} de oro` }),
-          h("span", { class: "texto-2", text: objetivos.join(" · ") }),
-          e.bans.length ? h("span", { class: "dp-bans", title: "Campeones bloqueados" }, h("span", { class: "texto-2", text: "Bloqueos" }),
-            e.bans.map((b) => h("span", { class: "dp-ban", title: b.campeon }, avatar(b.icono, b.campeon, 20)))) : null),
+          h("div", { class: "dp-equipo-titulo" },
+            h("span", { class: "dp-equipo-nombre", text: nombre }),
+            h("span", { class: `dp-lado dp-lado-${e.lado}`, text: `Lado ${e.lado}` }),
+            h("span", { class: `dp-resultado ${claseResultado(e.victoria)}`, text: resultado(e.victoria) }),
+            e.bans.length ? h("span", { class: "dp-bans" }, h("span", { class: "texto-2", text: "Bloqueos" }),
+              e.bans.map((b) => h("span", { class: "dp-ban", title: `${b.campeon} (bloqueado)` }, avatar(b.icono, b.campeon, 20)))) : null),
+          h("div", { class: "dp-equipo-datos" }, datos)),
         h("div", { class: "dp-tabla-cont" }, h("table", { class: "tabla dp-tabla" + (d.aram ? "" : " con-vision") },
           h("thead", null, h("tr", null, columnas.map(([k, t, ayuda]) => h("th", { class: `c-${k}${NUMERICAS.has(k) ? " num" : ""}`, title: ayuda || null, text: t })))),
           h("tbody", null, e.jugadores.map(fila)))));
     };
-    return cont(cabecera, d.equipos.map(equipo),
-      h("p", { class: "texto-2 dp-pie", text: "Del historial del cliente de LoL. De los demás jugadores solo se muestra su campeón: ni nombres ni rangos, y nada de esto se guarda." }));
+    // Tu equipo primero, como en el cliente.
+    const equipos = [...d.equipos].sort((a, b) => Number(b.mio) - Number(a.mio));
+    return cont(resumen, equipos.map(equipo),
+      h("p", { class: "texto-2 dp-pie" },
+        "La nota la calcula LoL Coach: compara a cada campeón con los otros 9 de la partida (KDA, participación en kills, daño o aguante, oro"
+        + (d.aram ? "" : ", CS, visión") + ", objetivos y control). No es la nota oficial de Riot. ",
+        "Los datos son del historial del cliente de LoL: de los demás jugadores solo se muestra su campeón, ni nombres ni rangos, y nada de esto se guarda."));
   }
 
   async function actualizarPerfil() {

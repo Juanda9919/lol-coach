@@ -29,6 +29,11 @@ def letra(puntos):
     return next(l for minimo, l in LETRAS if puntos >= minimo)
 
 
+def escala():
+    """Desde cuántos puntos empieza cada letra, de la C a la S+ (para dibujar la barra de la nota)."""
+    return [{"letra": l, "desde": minimo} for minimo, l in reversed(LETRAS) if minimo > 0]
+
+
 def _percentil(valores, i):
     """De 0 (el peor de la partida) a 1 (el mejor): a cuántos de los otros supera; los empates cuentan medio."""
     x, otros = valores[i], valores[:i] + valores[i + 1:]
@@ -95,24 +100,26 @@ def _razones(jugadores, i, medidas, pct, pesos, aram):
     # El impacto se explica con su mitad más fuerte: el daño o el aguante.
     impacto = "dano" if pct["dano"] >= pct["aguante"] else "aguante"
     objetivos = "estructuras" if aram else "objetivos"
+    # (valor, detalle): el valor va destacado y el detalle, si hay, debajo y más chico.
     textos = {
-        "kda": f"{_decimal(medidas['kda'][i])} ({j['k']}/{j['d']}/{j['a']})",
-        "participacion": f"{round(100 * medidas['participacion'][i])} % de las kills de tu equipo",
-        "dano": f"{_miles(j['dano'])} ({round(100 * medidas['dano'][i])} % de tu equipo)",
-        "aguante": f"{_miles(j['aguante'])} ({round(100 * medidas['aguante'][i])} % de tu equipo)",
-        "oro": _miles(medidas["oro"][i]),
-        "cs": _decimal(medidas["cs"][i]),
-        "vision": _decimal(medidas["vision"][i]),
-        "objetivos": _miles(j[objetivos]),
-        "control": f"{_miles(j['control'])} s",
+        "kda": (_decimal(medidas["kda"][i]), f"{j['k']}/{j['d']}/{j['a']}"),
+        "participacion": (f"{round(100 * medidas['participacion'][i])} %", "de las kills de tu equipo"),
+        "dano": (_miles(j["dano"]), f"{round(100 * medidas['dano'][i])} % del daño de tu equipo"),
+        "aguante": (_miles(j["aguante"]), f"{round(100 * medidas['aguante'][i])} % del que recibió tu equipo"),
+        "oro": (_miles(medidas["oro"][i]), None),
+        "cs": (_decimal(medidas["cs"][i]), None),
+        "vision": (_decimal(medidas["vision"][i]), None),
+        "objetivos": (_miles(j[objetivos]), None),
+        "control": (f"{_miles(j['control'])} s", None),
     }
     lista = []
     for m in pesos:
         clave = impacto if m == "impacto" else m
         nombre = NOMBRES["estructuras"] if m == "objetivos" and aram else NOMBRES[clave]
         valores = medidas[clave]
-        lista.append({"medida": nombre, "valor": textos[clave], "puesto": _puesto(valores, i), "de": len(valores),
-                      "nivel": pct[clave], "peso": pesos[m]})
+        valor, detalle = textos[clave]
+        lista.append({"medida": nombre, "valor": valor, "detalle": detalle, "puesto": _puesto(valores, i),
+                      "de": len(valores), "nivel": pct[clave], "peso": pesos[m]})
     # A igual puesto, primero lo que más pesa en la nota (el daño antes que el control de masas).
     fuertes = sorted((r for r in lista if r["nivel"] >= 0.6), key=lambda r: (-r["nivel"], -r["peso"]))[:3]
     flojas = sorted((r for r in lista if r["nivel"] <= 0.4), key=lambda r: (r["nivel"], -r["peso"]))[:3]
