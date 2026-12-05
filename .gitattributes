@@ -1,0 +1,6 @@
+# Finales de línea: LF en todo, salvo los .cmd y el .iss de Inno Setup (Windows los quiere en CRLF).
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.iss text eol=crlf
+*.ico binary
+*.png binary
