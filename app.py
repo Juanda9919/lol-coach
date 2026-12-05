@@ -382,6 +382,27 @@ class App:
             if not silencioso or self._firma_perfil() != antes:
                 self.emitir("perfil", self.estado_perfil())
 
+    def detalle_partida(self, id_partida):
+        """Una partida de tu historial con los 10 campeones y sus notas, leída del cliente de LoL abierto.
+        No se guarda: de los demás jugadores solo se muestra su campeón y lo que hizo en la partida."""
+        if not self.ajustes["perfil_cliente"]:
+            return {"ok": False, "error": "La lectura de tu perfil está desactivada en Ajustes."}
+        try:
+            cliente = riot.conectar_cliente()
+            if cliente is None:
+                raise riot.ErrorRiot("Abre el cliente de LoL para ver el detalle: la app no guarda los datos de "
+                                     "los demás jugadores, así que lo lee del cliente cada vez.", "cerrado")
+            self.dd.listo.wait(20)  # nombres e íconos de campeones, objetos y hechizos
+            partida = riot.detalle_partida(cliente, id_partida, self.dd)
+            log.info("Perfil: detalle de una partida leído del cliente (%s, tu nota %s)", partida["cola"],
+                     (partida["yo"] or {}).get("nota", "?"))
+            return {"ok": True, "partida": partida}
+        except riot.ErrorRiot as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:  # que un dato raro del cliente no rompa la app
+            log.exception("Error al leer el detalle de una partida")
+            return {"ok": False, "error": f"No pude leer la partida: {e}"}
+
     def _firma_perfil(self):
         """Lo que se ve del perfil, sin la hora de lectura: si no cambió, no hace falta repintar."""
         perfil = {k: v for k, v in (self.perfil or {}).items() if k != "actualizado"}
@@ -657,6 +678,9 @@ class Puente:
     def actualizar_perfil(self):
         log.info("Perfil: actualización pedida desde la interfaz")
         return self._app.actualizar_perfil()
+
+    def detalle_partida(self, id_partida):
+        return self._app.detalle_partida(id_partida)
 
     def registrar_error_interfaz(self, texto):
         """Errores de JavaScript de la ventana: también quedan en el log."""

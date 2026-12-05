@@ -7,6 +7,10 @@ campeones con más maestría y las últimas partidas de tu historial. De cada pa
 únicamente tu línea (campeón, resultado, KDA, CS...), nunca la de otros jugadores. Nada de MMR ni
 estimaciones: lo mismo que muestra tu perfil en el cliente.
 
+Al abrir una partida del historial en la app se lee entera (los 10 campeones) solo para mostrarla: de los
+demás jugadores se usa su campeón y lo que hicieron en esa partida, nunca su nombre ni su rango, y no se
+guarda nada en disco.
+
 Riot no da soporte oficial a esta API para aplicaciones de terceros (un parche puede cambiarla), pero
 ver tus propias estadísticas e historial es un uso que su política acepta.
 """
@@ -22,7 +26,7 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-from . import CARPETA_DATOS
+from . import CARPETA_DATOS, notas
 
 CARPETA = CARPETA_DATOS / "riot"
 PARTIDAS_A_LEER = 20
@@ -257,6 +261,101 @@ def detalle_partida_reciente(cliente, icono_campeon, desde, dd=None):
             "oro_por_tramo": linea.get("goldPerMinDeltas") or {},
         }
     return None
+
+
+def detalle_partida(cliente, id_partida, dd=None):
+    """Una partida de tu historial con los 10 campeones, para verla en detalle, con la nota de cada uno.
+    Lanza ErrorRiot.
+
+    De los demás jugadores solo se usa lo que pasó en la partida (campeón, KDA, objetos, daño...): sus
+    nombres, Riot ID y rango no se leen ni se devuelven, y nada de esto se guarda en disco. La única
+    identidad que se mira es la tuya (tu puuid), para saber cuál de los diez eres."""
+    numero = str(id_partida or "").rsplit("_", 1)[-1]
+    if not numero.isdigit():
+        raise ErrorRiot("No reconozco esa partida.", "cliente")
+    juego = cliente._get(f"/lol-match-history/v1/games/{numero}", None)
+    if not juego or not juego.get("participants"):
+        raise ErrorRiot("El cliente de LoL ya no tiene el detalle de esa partida.", "cliente")
+    puuid = cliente.yo().get("puuid")
+    mio = next((i.get("participantId") for i in juego.get("participantIdentities") or []
+                if puuid and (i.get("player") or {}).get("puuid") == puuid), None)
+
+    duracion = int(juego.get("gameDuration") or 0)
+    if duracion > 36000:
+        duracion //= 1000
+    mapa, cola = juego.get("mapId"), juego.get("queueId")
+    aram = mapa == 12
+    grieta = mapa == MAPA_GRIETA
+
+    def icono_runa(numero):
+        r = dd.runa(numero) if dd and numero else None
+        return {"icono": r["icono"], "nombre": r["nombre"]} if r else None
+
+    jugadores = []
+    for p in juego["participants"]:
+        st = p.get("stats") or {}
+        nombre, icono = _campeon(p.get("championId"), dd)
+        objetos = [st.get(f"item{n}") or 0 for n in range(7)]
+        hechizos = [dd.hechizo(p.get(f"spell{n}Id")) if dd else None for n in (1, 2)]
+        # El carril y el rol que trae el cliente no son fiables ("SUPPORT" para los diez); el objeto de soporte sí.
+        soporte = grieta and (bool(st.get("roleBoundItem")) or any(dd and dd.es_de_soporte(i) for i in objetos if i))
+        jugadores.append({
+            "yo": p.get("participantId") == mio,
+            "equipo": p.get("teamId"),
+            "victoria": bool(st.get("win")),
+            "campeon": nombre, "icono": icono,
+            "nivel": st.get("champLevel"),
+            "posicion": "UTILITY" if soporte else _posicion(p.get("timeline") or {}) if grieta else "",
+            "k": st.get("kills", 0), "d": st.get("deaths", 0), "a": st.get("assists", 0),
+            "cs": (st.get("totalMinionsKilled") or 0) + (st.get("neutralMinionsKilled") or 0),
+            "oro": st.get("goldEarned") or 0,
+            "dano": st.get("totalDamageDealtToChampions") or 0,
+            "aguante": (st.get("totalDamageTaken") or 0) + (st.get("damageSelfMitigated") or 0),
+            "vision": st.get("visionScore") or 0,
+            "objetivos": st.get("damageDealtToObjectives") or 0,
+            "estructuras": st.get("damageDealtToTurrets") or 0,
+            "control": st.get("timeCCingOthers") or 0,
+            "objetos": [{"id": i, "nombre": (dd.nombre_objeto(i) if dd else None) or f"Objeto {i}"} if i else None
+                        for i in objetos],
+            "hechizos": [h for h in hechizos if h],
+            "runas": [r for r in (icono_runa(st.get("perk0")), icono_runa(st.get("perkSubStyle"))) if r],
+        })
+    notas.calcular(jugadores, duracion / 60, aram)
+
+    equipos = []
+    for t in sorted(juego.get("teams") or [], key=lambda t: t.get("teamId") or 0):
+        lado = t.get("teamId")
+        suyos = [j for j in jugadores if j["equipo"] == lado]
+        bans = []
+        for b in t.get("bans") or []:
+            if (b.get("championId") or -1) > 0:
+                n, i = _campeon(b.get("championId"), dd)
+                bans.append({"campeon": n, "icono": i})
+        equipos.append({
+            "lado": "azul" if lado == 100 else "rojo",
+            "mio": any(j["yo"] for j in suyos),
+            "victoria": t.get("win") == "Win",
+            "k": sum(j["k"] for j in suyos), "d": sum(j["d"] for j in suyos), "a": sum(j["a"] for j in suyos),
+            "oro": sum(j["oro"] for j in suyos),
+            "torres": t.get("towerKills", 0), "inhibidores": t.get("inhibitorKills", 0),
+            "dragones": t.get("dragonKills", 0), "barones": t.get("baronKills", 0),
+            "heraldos": t.get("riftHeraldKills", 0), "larvas": t.get("hordeKills", 0),
+            "bans": bans,
+            "jugadores": suyos,
+        })
+    creada = juego.get("gameCreation")
+    yo = next((j for j in jugadores if j["yo"]), None)
+    return {
+        "id": id_partida,
+        "fecha": datetime.fromtimestamp(creada / 1000).isoformat(timespec="minutes") if creada else None,
+        "cola": COLAS.get(cola) or juego.get("gameMode") or f"Cola {cola}",
+        "duracion": duracion,
+        "aram": aram, "grieta": grieta,
+        "rehecha": any((p.get("stats") or {}).get("gameEndedInEarlySurrender") for p in juego["participants"]),
+        "equipos": equipos,
+        "yo": {"nota": yo["nota"], "puntos": yo["puntos"], "razones": yo.get("razones"),
+               "campeon": yo["campeon"], "icono": yo["icono"], "victoria": yo["victoria"]} if yo else None,
+    }
 
 
 def _leer_json(archivo, defecto):

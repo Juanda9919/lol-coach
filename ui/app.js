@@ -13,6 +13,7 @@
     estado: "esperando", partida: null, consejos: [], coachPausado: null,
     win: null, winCargando: false, winError: null,
     historial: [], tab: "partida", chatOcupado: false, tablaCS: false,
+    partidaAbierta: null, detalles: {}, versionDetalles: 0,  // el detalle de las partidas del historial
     perfil: { perfil: null, error: null, activado: true, cliente: false, actualizando: false },
     campeonPerfil: null, verTodosCampeones: false,  // detalle de un campeón en Tu perfil
     parche: null, lineaParche: null, verTodaLinea: false, detalleParche: null,  // pestaña Parche
@@ -648,8 +649,16 @@
   const fechaCorta = (iso) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—");
 
   function renderHistorial() {
-    renderSi("historial", [S.historial, S.ddv, S.perfil, S.ajustes && S.ajustes.meta_cs, S.campeonPerfil, S.verTodosCampeones, correoListo()],
-      () => pintarHistorial($("#tab-historial")));
+    renderSi("historial", [S.historial, S.ddv, S.perfil, S.ajustes && S.ajustes.meta_cs, S.campeonPerfil, S.verTodosCampeones, correoListo(),
+      S.partidaAbierta, S.versionDetalles],
+      () => {
+        // Al repintar se crean filas nuevas: si el foco estaba en una partida, vuelve a la misma.
+        const activo = document.activeElement;
+        const id = activo && activo.matches && activo.matches("#tab-historial tr.fila-partida") ? activo.dataset.id : null;
+        pintarHistorial($("#tab-historial"));
+        const fila = id && document.querySelector(`#tab-historial tr.fila-partida[data-id="${CSS.escape(id)}"]`);
+        if (fila) fila.focus({ preventScroll: true });
+      });
   }
 
   // Tu perfil, leído del cliente de LoL: rango, campeones, maestría y últimas partidas.
@@ -741,9 +750,17 @@
     if (elegido) partes.push(detalleCampeon(pf, elegido));
 
     if ((pf.partidas || []).length) {
-      partes.push(h("div", { class: "tarjeta" }, h("table", { class: "tabla" },
-        h("thead", null, h("tr", null, ["Fecha", "Campeón", "Cola", "Rol", "Resultado", "KDA", "CS/min", "Duración"].map((t, i) => h("th", { class: i >= 5 ? "num" : null, text: t })))),
-        h("tbody", null, pf.partidas.map((p) => h("tr", null,
+      // Cada partida se puede pulsar: se despliega debajo con los 10 campeones y la nota de cada uno.
+      const filas = [];
+      for (const p of pf.partidas) {
+        const abierta = S.partidaAbierta === p.id;
+        const alternar = () => abrirPartida(p.id);
+        filas.push(h("tr", {
+          class: "fila-partida" + (abierta ? " abierta" : ""), "data-id": p.id, tabindex: "0",
+          "aria-expanded": String(abierta), "aria-controls": abierta ? "detalle-partida" : null,
+          title: abierta ? "Cerrar el detalle" : "Ver el detalle de la partida",
+          onclick: alternar,
+          onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); alternar(); } } },
           h("td", { text: fechaCorta(p.fecha) }),
           h("td", null, h("div", { style: "display:flex;gap:8px;align-items:center" }, avatar(p.icono, p.campeon, 24), h("span", { text: p.campeon || "?" }))),
           h("td", { text: p.cola }),
@@ -753,7 +770,14 @@
             : h("span", { class: "resultado" }, h("span", { class: "punto " + (p.victoria ? "victoria" : "derrota") }), p.victoria ? "Victoria" : "Derrota")),
           h("td", { class: "num", text: `${p.k}/${p.d}/${p.a}` }),
           h("td", { class: "num", text: p.duracion > 0 ? nf1.format(p.cs / (p.duracion / 60)) : "—" }),
-          h("td", { class: "num", text: mmss(p.duracion) })))))));
+          h("td", { class: "num" }, mmss(p.duracion), h("span", { class: "chevron-fila", "aria-hidden": "true", text: "›" }))));
+        if (abierta) filas.push(h("tr", { class: "fila-detalle" }, h("td", { colspan: "8" }, detallePartida(p.id))));
+      }
+      partes.push(h("div", { class: "tarjeta" },
+        h("h3", { class: "tarjeta-titulo" }, "Últimas partidas", h("span", { class: "extra", text: "pulsa una para ver el detalle" })),
+        h("table", { class: "tabla tabla-partidas" },
+          h("thead", null, h("tr", null, ["Fecha", "Campeón", "Cola", "Rol", "Resultado", "KDA", "CS/min", "Duración"].map((t, i) => h("th", { class: i >= 5 ? "num" : null, text: t })))),
+          h("tbody", null, filas))));
     }
     partes.push(h("p", { class: "legal", text: LEGAL_RIOT }));
     return h("div", { class: "perfil" }, partes);
@@ -823,6 +847,121 @@
         h("button", { type: "button", class: "boton-texto", onclick: () => elegirCampeon(null), text: "Cerrar" })),
       tiles, tabla,
       todas.length > n ? h("p", { class: "texto-2 nota-rehechas", text: "Las partidas rehechas no cuentan en los promedios." }) : null);
+  }
+
+  // ---- detalle de una partida del historial (se lee del cliente de LoL al abrirla; la app no lo guarda)
+  function abrirPartida(id) {
+    S.partidaAbierta = S.partidaAbierta === id ? null : id;
+    renderHistorial();
+    const fila = document.querySelector(`#tab-historial tr.fila-partida[data-id="${CSS.escape(id)}"]`);
+    if (fila) fila.focus({ preventScroll: true });
+    if (!S.partidaAbierta) return;
+    const est = S.detalles[id];
+    if (!est || est.error) cargarDetalle(id);
+    const detalle = $("#detalle-partida");
+    if (detalle) detalle.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+
+  async function cargarDetalle(id) {
+    S.detalles[id] = { cargando: true };
+    S.versionDetalles++;
+    renderHistorial();
+    let r;
+    try {
+      r = await api().detalle_partida(id);
+    } catch (e) {
+      r = { ok: false, error: `No pude leer la partida: ${e}` };
+    }
+    S.detalles[id] = r.ok ? { datos: r.partida } : { error: r.error };
+    S.versionDetalles++;
+    renderHistorial();
+  }
+
+  const CLASE_NOTA = { "S+": "nota-smas", S: "nota-s", A: "nota-a", B: "nota-b", C: "nota-c", D: "nota-d" };
+  const insigniaNota = (nota, puntos, grande = false) => h("span", {
+    class: `nota ${CLASE_NOTA[nota] || ""}${grande ? " nota-grande" : ""}`,
+    title: `${puntos} de 100 puntos`, "aria-label": `Nota ${nota}, ${puntos} de 100`, text: nota });
+
+  // Ícono pequeño de Data Dragon (hechizo de invocador o runa); si no carga, queda el recuadro vacío.
+  function iconoChico(src, titulo) {
+    const cont = h("span", { class: "icono-chico", title: titulo, "aria-label": titulo });
+    if (src) {
+      const img = h("img", { src, alt: "", draggable: "false" });
+      img.addEventListener("error", () => img.remove());
+      cont.append(img);
+    }
+    return cont;
+  }
+
+  const miles = (n) => (n >= 10000 ? `${nf1.format(n / 1000)}k` : num(n));
+
+  function detallePartida(id) {
+    const est = S.detalles[id] || { cargando: true };
+    const cont = (...hijos) => h("div", { class: "detalle-partida", id: "detalle-partida" }, hijos);
+    if (est.cargando) return cont(cargando("Leyendo la partida del cliente de LoL…"));
+    if (est.error) {
+      return cont(cajaError(est.error),
+        h("button", { type: "button", class: "boton-texto", onclick: () => cargarDetalle(id), text: "Reintentar" }));
+    }
+    const d = est.datos;
+    const todos = d.equipos.flatMap((e) => e.jugadores);
+    const maxDano = Math.max(1, ...todos.map((j) => j.dano));
+    const minutos = Math.max(1, d.duracion / 60);
+
+    // Cabecera: tu nota grande y por qué.
+    const yo = d.yo;
+    const razon = (r) => h("li", null, h("span", { class: "fuerte", text: r.medida }), `: ${r.valor} `,
+      h("span", { class: "texto-2", text: `(${r.puesto}.º de ${r.de})` }));
+    const cabecera = yo
+      ? h("div", { class: "dp-cab" },
+        insigniaNota(yo.nota, yo.puntos, true),
+        h("div", { class: "dp-cab-texto" },
+          h("div", { class: "dp-titulo", text: `Tu nota: ${yo.nota} · ${yo.puntos} de 100` }),
+          h("div", { class: "texto-2", text: `${d.rehecha ? "Rehecha" : yo.victoria ? "Victoria" : "Derrota"} con ${yo.campeon} · ${d.cola} · ${mmss(d.duracion)}` }),
+          h("p", { class: "texto-2 dp-aviso", text: "La calcula LoL Coach comparándote con los otros 9 jugadores de la partida (KDA, participación en kills, daño o aguante, oro"
+            + (d.aram ? "" : ", CS, visión") + ", objetivos y control). No es la nota oficial de Riot." })),
+        yo.razones ? h("div", { class: "dp-razones" },
+          yo.razones.fuertes.length ? h("div", null, h("div", { class: "dp-razones-titulo bueno", text: "Lo mejor" }), h("ul", null, yo.razones.fuertes.map(razon))) : null,
+          yo.razones.flojas.length ? h("div", null, h("div", { class: "dp-razones-titulo flojo", text: "A mejorar" }), h("ul", null, yo.razones.flojas.map(razon))) : null) : null)
+      : null;
+
+    // [clave, título, ayuda]: la clave da el ancho fijo de la columna, igual en los dos equipos.
+    const columnas = [["campeon", "Campeón"], ["nota", "Nota"], ["kda", "KDA"], ["kills", "P. en kills", "Participación en las kills de su equipo"],
+      ["dano", "Daño", "Daño a campeones"], ["oro", "Oro", "Oro ganado"], ["cs", "CS"], d.aram ? null : ["vision", "Visión"], ["objetos", "Objetos"]].filter(Boolean);
+    const NUMERICAS = new Set(["kda", "kills", "dano", "oro", "cs", "vision"]);
+    const equipo = (e) => {
+      const kills = Math.max(1, e.k);
+      const objetivos = [`Torres ${e.torres}`, `Inhibidores ${e.inhibidores}`];
+      if (d.grieta) objetivos.push(`Dragones ${e.dragones}`, `Barones ${e.barones}`, `Heraldos ${e.heraldos}`, `Larvas ${e.larvas}`);
+      const fila = (j) => h("tr", { class: j.yo ? "dp-yo" : null },
+        h("td", null, h("div", { class: "dp-campeon" },
+          h("span", { class: "dp-avatar" }, avatar(j.icono, j.campeon, 32), j.nivel ? h("span", { class: "dp-nivel", text: j.nivel }) : null),
+          h("span", { class: "dp-iconos" }, j.hechizos.map((x) => iconoChico(S.ddv ? `${DD}/cdn/${S.ddv}/img/spell/${encodeURIComponent(x.id)}.png` : null, x.nombre))),
+          j.runas.length ? h("span", { class: "dp-iconos dp-runas" }, j.runas.map((x) => iconoChico(`${DD}/cdn/img/${x.icono}`, x.nombre))) : null,
+          h("span", { class: "dp-nombre" }, h("span", { text: j.campeon, title: j.campeon }), j.yo ? h("span", { class: "dp-tu", text: "Tú" }) : null))),
+        h("td", null, insigniaNota(j.nota, j.puntos)),
+        h("td", { class: "num" }, h("div", { text: `${j.k}/${j.d}/${j.a}` }), h("div", { class: "texto-2 dp-sub", text: `${nf1.format((j.k + j.a) / Math.max(1, j.d))} KDA` })),
+        h("td", { class: "num", text: `${Math.round((100 * (j.k + j.a)) / kills)} %` }),
+        h("td", { class: "num" }, h("div", { text: num(j.dano) }),
+          h("div", { class: "dp-barra", "aria-hidden": "true" }, h("span", { style: `width:${(100 * j.dano) / maxDano}%` }))),
+        h("td", { class: "num", text: miles(j.oro) }),
+        h("td", { class: "num" }, h("div", { text: num(j.cs) }), h("div", { class: "texto-2 dp-sub", text: `${nf1.format(j.cs / minutos)}/min` })),
+        d.aram ? null : h("td", { class: "num", text: num(j.vision) }),
+        h("td", null, h("div", { class: "objetos" }, j.objetos.map((o) => (o ? objeto(o) : h("span", { class: "objeto objeto-vacio", "aria-hidden": "true" }))))));
+      return h("section", { class: `dp-equipo dp-${e.lado}`, "aria-label": `Equipo ${e.lado}` },
+        h("div", { class: "dp-equipo-cab" },
+          h("span", { class: "dp-lado", text: `Equipo ${e.lado}${e.mio ? " · tu equipo" : ""}` }),
+          h("span", { class: "resultado" }, h("span", { class: "punto " + (e.victoria ? "victoria" : "derrota") }), e.victoria ? "Victoria" : "Derrota"),
+          h("span", { class: "texto-2", text: `${e.k}/${e.d}/${e.a} · ${miles(e.oro)} de oro` }),
+          h("span", { class: "texto-2", text: objetivos.join(" · ") }),
+          e.bans.length ? h("span", { class: "dp-bans", title: "Campeones bloqueados" }, h("span", { class: "texto-2", text: "Bloqueos" }),
+            e.bans.map((b) => h("span", { class: "dp-ban", title: b.campeon }, avatar(b.icono, b.campeon, 20)))) : null),
+        h("div", { class: "dp-tabla-cont" }, h("table", { class: "tabla dp-tabla" + (d.aram ? "" : " con-vision") },
+          h("thead", null, h("tr", null, columnas.map(([k, t, ayuda]) => h("th", { class: `c-${k}${NUMERICAS.has(k) ? " num" : ""}`, title: ayuda || null, text: t })))),
+          h("tbody", null, e.jugadores.map(fila)))));
+    };
+    return cont(cabecera, d.equipos.map(equipo),
+      h("p", { class: "texto-2 dp-pie", text: "Del historial del cliente de LoL. De los demás jugadores solo se muestra su campeón: ni nombres ni rangos, y nada de esto se guarda." }));
   }
 
   async function actualizarPerfil() {

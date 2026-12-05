@@ -298,6 +298,81 @@ select option { background: var(--superficie); }
 .detalle-cab .boton-texto { margin-left: auto; }
 .detalle-tiles { margin-bottom: 12px; }
 .nota-rehechas { margin: 8px 0 0; font-size: 12px; }
+
+/* Últimas partidas: cada fila se despliega con el detalle de la partida */
+.tabla-partidas tr.fila-partida { cursor: pointer; }
+.tabla-partidas tr.fila-partida:hover td { background: var(--superficie-2); }
+.tabla-partidas tr.fila-partida.abierta td { background: var(--superficie-3); border-bottom-color: transparent; }
+.tabla-partidas tr.fila-partida:focus-visible { outline: 2px solid var(--acento); outline-offset: -2px; }
+.chevron-fila { display: inline-block; width: 14px; margin-left: 8px; color: var(--texto-2); font-size: 16px; line-height: 1; text-align: center; transition: transform 0.15s; }
+.fila-partida.abierta .chevron-fila { transform: rotate(90deg); color: var(--texto); }
+.tabla-partidas tr.fila-detalle > td { padding: 0 0 12px; background: var(--superficie-3); }
+/* width 0 + min-width 100 %: el detalle ocupa la fila entera sin ensanchar la tabla de partidas (si no cabe, su
+   tabla se desplaza de lado dentro de él). */
+.detalle-partida { box-sizing: border-box; width: 0; min-width: calc(100% - 12px); margin: 0 6px; padding: 14px; border-radius: var(--radio); background: var(--superficie); border: 1px solid rgba(51, 140, 237, 0.45); scroll-margin: 12px; cursor: default; }
+.detalle-partida .caja-error { margin-bottom: 8px; }
+
+/* La nota: la letra se lee sola; el color solo la refuerza. */
+.nota {
+  display: inline-grid; place-items: center; min-width: 30px; height: 22px; padding: 0 6px; border-radius: 6px;
+  font-size: 12px; font-weight: 800; letter-spacing: 0.02em; background: var(--superficie-3); color: var(--texto);
+}
+.nota-grande { min-width: 64px; height: 64px; border-radius: 14px; font-size: 30px; flex: none; }
+.nota-smas { background: linear-gradient(135deg, #ffd66b, #f0a020); color: #2a1a00; }
+.nota-s { background: #e2b33c; color: #2a1a00; }
+.nota-a { background: #1f8f3a; color: #fff; }
+.nota-b { background: var(--boton); color: #fff; }
+.nota-c { background: #5a5f6b; color: #fff; }
+.nota-d { background: #a8383a; color: #fff; }
+
+.dp-cab { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.dp-cab-texto { flex: 1 1 260px; min-width: 0; }
+.dp-titulo { font-size: 16px; font-weight: 700; margin-bottom: 2px; }
+.dp-aviso { margin: 6px 0 0; font-size: 12px; }
+.dp-razones { display: flex; gap: 24px; flex: 2 1 380px; flex-wrap: wrap; }
+.dp-razones > div { flex: 1 1 180px; min-width: 0; }
+.dp-razones ul { margin: 4px 0 0; padding-left: 16px; font-size: 13px; }
+.dp-razones li { margin-bottom: 2px; }
+.dp-razones-titulo { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.dp-razones-titulo.bueno { color: var(--bueno-texto); }
+.dp-razones-titulo.flojo { color: var(--aviso); }
+
+.dp-equipo { margin-top: 10px; border-radius: 8px; border: 1px solid var(--borde); overflow: hidden; }
+.dp-equipo-cab { display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap; padding: 8px 10px; font-size: 13px; background: var(--superficie-2); border-left: 3px solid var(--aliado); }
+.dp-rojo .dp-equipo-cab { border-left-color: var(--enemigo); }
+.dp-lado { font-weight: 600; }
+.dp-azul .dp-lado { color: #7db8f5; }
+.dp-rojo .dp-lado { color: #f29a9a; }
+.dp-bans { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
+.dp-ban .avatar { filter: grayscale(1); opacity: 0.7; }
+.dp-tabla-cont { overflow-x: auto; }
+/* Anchos fijos: las columnas de los dos equipos quedan alineadas; el campeón se queda con el resto. */
+.dp-tabla { table-layout: fixed; min-width: 780px; }
+.dp-tabla.con-vision { min-width: 840px; }
+.dp-tabla td { padding-top: 5px; padding-bottom: 5px; }
+.dp-tabla .c-nota { width: 54px; }
+.dp-tabla .c-kda, .dp-tabla .c-kills { width: 76px; }
+.dp-tabla .c-dano { width: 100px; }
+.dp-tabla .c-oro { width: 60px; }
+.dp-tabla .c-cs { width: 64px; }
+.dp-tabla .c-vision { width: 58px; }
+.dp-tabla .c-objetos { width: 182px; }
+.dp-tabla tr.dp-yo td { background: rgba(51, 140, 237, 0.12); }
+.dp-campeon { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dp-avatar { position: relative; flex: none; }
+.dp-nivel { position: absolute; left: -3px; bottom: -3px; min-width: 16px; padding: 0 3px; border-radius: 8px; background: var(--plano); border: 1px solid var(--borde); font-size: 10px; line-height: 14px; text-align: center; }
+.dp-iconos { display: grid; gap: 2px; flex: none; }
+.icono-chico { width: 15px; height: 15px; border-radius: 3px; overflow: hidden; background: var(--superficie-3); display: block; }
+.icono-chico img { width: 100%; height: 100%; display: block; }
+.dp-nombre { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; }
+.dp-nombre > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.dp-tu { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 999px; background: var(--boton); color: #fff; }
+.dp-sub { font-size: 11px; }
+.dp-barra { height: 4px; margin-top: 3px; margin-left: auto; width: 72px; border-radius: 2px; background: var(--superficie-3); overflow: hidden; }
+.dp-barra span { display: block; height: 100%; background: var(--texto-2); border-radius: 2px; }
+.dp-yo .dp-barra span { background: var(--acento); }
+.objeto-vacio { opacity: 0.5; }
+.dp-pie { margin: 10px 0 0; font-size: 12px; }
 .perfil .caja-error { margin-bottom: 12px; }
 .legal { font-size: 11px; color: var(--texto-2); margin-top: 10px; opacity: 0.8; }
 
@@ -570,7 +645,29 @@ dialog.dialogo::backdrop { background: rgba(0, 0, 0, 0.6); }
   .tiles.tiles-4:not(.historial-tiles):not(.perfil-tiles) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 1250px) {
+  /* Detalle de una partida en ventana angosta: los objetos en dos filas de 4 para que quepa la tabla. */
+  .dp-tabla { min-width: 680px; }
+  .dp-tabla.con-vision { min-width: 715px; }
+  .dp-tabla .c-kda { width: 70px; }
+  .dp-tabla .c-kills { width: 66px; }
+  .dp-tabla .c-dano { width: 90px; }
+  .dp-tabla .c-objetos { width: 106px; }
+  .dp-tabla .objetos { display: grid; grid-template-columns: repeat(4, 22px); gap: 2px; }
   .cuerpo { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+@media (max-width: 1180px) {
+  /* La ventana más angosta: columnas más justas y sin las runas (los hechizos sí quedan). */
+  .dp-tabla, .dp-tabla.con-vision { min-width: 600px; }
+  .dp-tabla .c-nota { width: 42px; }
+  .dp-tabla .c-kda { width: 62px; }
+  .dp-tabla .c-kills { width: 56px; }
+  .dp-tabla .c-dano { width: 78px; }
+  .dp-tabla .c-oro { width: 50px; }
+  .dp-tabla .c-cs { width: 52px; }
+  .dp-tabla .c-vision { width: 46px; }
+  .dp-tabla .dp-barra { width: 54px; }
+  .dp-tabla th, .dp-tabla td { padding-left: 4px; padding-right: 4px; }
+  .dp-tabla .dp-runas { display: none; }
   /* Ventanas angostas: el campeón arriba de las tarjetas y las secciones de a una por fila. */
   #p-yo { flex-direction: column; align-items: stretch; }
   .heroe { width: auto; }

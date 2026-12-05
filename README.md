@@ -15,7 +15,9 @@ muestra en una ventana:
   las amenazas para tu campeón y quién va mejor en juego temprano, medio y tardío.
   Se generan solas al empezar la partida y puedes actualizarlas cuando quieras.
 - **Historial**: **tu perfil**, leído solo del cliente de LoL (rango, campeones más jugados,
-  maestría y tus últimas partidas), y las partidas en vivo que terminaste con la app.
+  maestría y tus últimas partidas), y las partidas en vivo que terminaste con la app. Pulsa una de
+  tus últimas partidas para ver el detalle: los 10 campeones con su KDA, daño, oro, CS, visión y
+  objetos, y una **nota de S+ a D** para cada uno.
 - **Parche**: los campeones fuertes en cada línea y todos los cambios de la versión actual
   (campeones, objetos, Arena, ARAM…), actualizados solos cada día.
 - **Chat con el coach** (a la derecha): pregúntale lo que quieras. La IA ve siempre el estado
@@ -116,6 +118,14 @@ datos a ningún sitio.
 - Solo se leen **tus** datos. De cada partida se guarda **solo tu línea** (campeón, resultado, KDA,
   CS, visión y duración), nunca la de otros jugadores. Va a `datos/riot/perfil.json`.
 - Sin MMR ni estimaciones: lo mismo que muestra tu perfil en el cliente.
+- **Detalle de una partida**: al pulsar una de tus últimas partidas, la app la lee entera del
+  cliente (por eso necesita el cliente abierto) solo para mostrarla. De los demás jugadores muestra
+  su campeón y lo que hizo en esa partida, nunca su nombre ni su rango, y no guarda nada en disco.
+- **La nota (S+, S, A, B, C, D)** la calcula LoL Coach, no es la oficial de Riot (esa no se puede
+  leer): compara a cada campeón con los otros 9 de la partida en KDA, participación en kills, daño o
+  aguante (lo mejor de los dos, para que los tanques no salgan mal), oro, CS y visión (solo en la
+  Grieta), objetivos y control de masas, y suma 5 puntos por ganar. Los soportes pesan más la visión
+  y el control que el CS. Para tu campeón dice qué subió y qué bajó la nota.
 - Riot no da soporte oficial a esta API local para aplicaciones de terceros (un parche puede
   cambiarla), aunque su política acepta que veas tus propias estadísticas e historial. La usan
   también apps como Porofessor o Blitz. Si un parche la rompe, la app sigue funcionando sin perfil.
@@ -276,7 +286,8 @@ memoria, no inyecta nada y no automatiza acciones. Los prompts le piden a la IA 
 prohíben seguir cooldowns de hechizos o definitivas enemigas y avisar de los picos de poder del
 rival, que es lo que Riot prohíbe explícitamente. La app no muestra los nombres de los demás
 jugadores ni calcula su nivel o MMR. Para tu perfil solo consulta tus propios datos y no guarda
-nada de los demás jugadores. Aun así, un asistente en vivo está en zona gris: úsalo primero en
+nada de los demás jugadores (el detalle de una partida se lee al abrirla, sin nombres, y no se
+guarda). Aun así, un asistente en vivo está en zona gris: úsalo primero en
 partidas normales.
 
 ## Guardar el JSON de una partida

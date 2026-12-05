@@ -54,6 +54,8 @@ class DataDragon:
         self._precios = {}    # id de objeto -> oro total
         self._objetos = {}    # id de objeto -> {"nombre", "total", "etiquetas", "desde", "mapas", "sugerible"}
         self._por_numero = {}  # número de campeón (el "key" de Data Dragon) -> info del campeón
+        self._hechizos = {}    # número de hechizo de invocador -> {"id": "SummonerFlash", "nombre": "Destello"}
+        self._runas = {}       # número de runa o de rama -> {"icono": "perk-images/...png", "nombre"}
         self.listo = threading.Event()
 
     # -- carga -------------------------------------------------------------
@@ -76,6 +78,9 @@ class DataDragon:
                     # Sin los nombres en español se usan los de en_US: la app sigue funcionando.
                     self._indexar(campeones, objetos, self._datos(version, "item", IDIOMA_NOMBRES),
                                   self._datos(version, "champion", IDIOMA_NOMBRES))
+                    # Hechizos y runas: solo para los íconos del detalle de una partida. Si faltan, no pasa nada.
+                    self._indexar_hechizos_y_runas(self._datos(version, "summoner", IDIOMA_NOMBRES),
+                                                   self._datos(version, "runesReforged", IDIOMA_NOMBRES))
                     self.version = version
         finally:
             self.listo.set()
@@ -163,6 +168,21 @@ class DataDragon:
             }
         self._campeones, self._precios, self._objetos, self._por_numero = campeones_, precios, objetos_, por_numero
 
+    def _indexar_hechizos_y_runas(self, hechizos, runas):
+        por_numero = {}
+        for h in ((hechizos or {}).get("data") or {}).values():
+            try:
+                por_numero[int(h.get("key"))] = {"id": h.get("id"), "nombre": h.get("name")}
+            except (TypeError, ValueError):
+                continue
+        runas_ = {}
+        for rama in runas if isinstance(runas, list) else []:
+            runas_[rama.get("id")] = {"icono": rama.get("icon"), "nombre": rama.get("name")}
+            for fila in rama.get("slots") or []:
+                for r in fila.get("runes") or []:
+                    runas_[r.get("id")] = {"icono": r.get("icon"), "nombre": r.get("name")}
+        self._hechizos, self._runas = por_numero, runas_
+
     def cargar(self):
         """Carga en este mismo hilo (para la versión de consola y las pruebas)."""
         self._cargar(None)
@@ -207,6 +227,35 @@ class DataDragon:
         """Si su clase principal es tanque (aguanta más de lo que pega)."""
         etiquetas = self.etiquetas(nombre)
         return bool(etiquetas) and etiquetas[0] == "Tank"
+
+    def hechizo(self, numero):
+        """{"id": "SummonerFlash", "nombre": "Destello"} de un hechizo de invocador, o None."""
+        try:
+            return self._hechizos.get(int(numero))
+        except (TypeError, ValueError):
+            return None
+
+    def runa(self, numero):
+        """{"icono": "perk-images/...png", "nombre"} de una runa o de una rama de runas, o None."""
+        try:
+            return self._runas.get(int(numero))
+        except (TypeError, ValueError):
+            return None
+
+    def es_de_soporte(self, item_id):
+        """Si es el objeto de soporte (el que da oro: Atlas Mundial y sus mejoras)."""
+        try:
+            o = self._objetos.get(int(item_id))
+        except (TypeError, ValueError):
+            return False
+        return bool(o) and "GoldPer" in o["etiquetas"]
+
+    def nombre_objeto(self, item_id):
+        try:
+            o = self._objetos.get(int(item_id))
+        except (TypeError, ValueError):
+            return None
+        return o["nombre"] if o else None
 
     def precio(self, item_id):
         try:
