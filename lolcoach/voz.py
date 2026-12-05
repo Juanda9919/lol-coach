@@ -36,6 +36,11 @@ VOCES_PIPER = {
     "es_ES-sharvard-medium-F": {"nombre": "Sharvard · España, mujer", "modelo": "es_ES-sharvard-medium", "hablante": 1, "mb": 77},
 }
 VELOCIDADES = (1.0, 1.15, 1.3)
+# Silencio que se suma al leer con Piper (en segundos, a velocidad normal). Piper deja apenas 0,1-0,2 s entre una
+# oración y la siguiente, y las partes del consejo (prioridad, opciones, compra, riesgo) se oían pegadas. Las partes
+# llegan en líneas separadas (ver prompts.frase_hablada).
+PAUSA_ORACION = 0.25
+PAUSA_PARTE = 0.6
 log = logging.getLogger(__name__)
 
 
@@ -130,21 +135,34 @@ def precargar(voz):
 
 def oraciones(frase, voz, velocidad=1.0):
     """Genera la frase con una voz de Piper ya descargada, oración por oración: WAV (bytes) de cada una.
-    Así la lectura empieza sin esperar al texto entero y se puede cortar entre dos oraciones."""
+    Así la lectura empieza sin esperar al texto entero y se puede cortar entre dos oraciones.
+    Cada oración empieza con su pausa: corta si sigue en la misma parte, más larga si empieza otra línea."""
     from piper import SynthesisConfig
 
-    frase = adaptar(frase)  # los nombres de los campeones, como suenan en inglés
     info = VOCES_PIPER[voz]
     piper = _cargar(info["modelo"])
     ajustes = SynthesisConfig(speaker_id=info["hablante"], length_scale=piper.config.length_scale / velocidad)
-    for trozo in piper.synthesize(frase, syn_config=ajustes):
-        salida = io.BytesIO()
-        with wave.open(salida, "wb") as wav:
-            wav.setframerate(trozo.sample_rate)
-            wav.setsampwidth(trozo.sample_width)
-            wav.setnchannels(trozo.sample_channels)
-            wav.writeframes(trozo.audio_int16_bytes)
-        yield salida.getvalue()
+    pausa = 0.0  # la primera no espera
+    for parte in adaptar(frase).splitlines():  # los nombres de los campeones, como suenan en inglés
+        if not parte.strip():
+            continue
+        for trozo in piper.synthesize(parte, syn_config=ajustes):
+            yield _wav(trozo, pausa / velocidad)
+            pausa = PAUSA_ORACION
+        pausa = PAUSA_PARTE
+
+
+def _wav(trozo, silencio=0.0):
+    """Un trozo de audio de Piper como WAV (bytes), con `silencio` segundos callado al principio."""
+    salida = io.BytesIO()
+    with wave.open(salida, "wb") as wav:
+        wav.setframerate(trozo.sample_rate)
+        wav.setsampwidth(trozo.sample_width)
+        wav.setnchannels(trozo.sample_channels)
+        if silencio > 0:
+            wav.writeframes(bytes(int(trozo.sample_rate * silencio) * trozo.sample_width * trozo.sample_channels))
+        wav.writeframes(trozo.audio_int16_bytes)
+    return salida.getvalue()
 
 
 def sintetizar(frase, voz, velocidad=1.0):
@@ -265,14 +283,15 @@ def _leer(frase, voz, velocidad, trozos):
 
 
 def _hablar_windows(frase, velocidad=1.0):
-    """Lee la frase con la voz de Windows y espera a que termine; la corta si llega otra."""
+    """Lee la frase con la voz de Windows y espera a que termine; la corta si llega otra.
+    Esta voz ya hace una pausa larga (0,9 s) en cada punto, así que no se le suma otra entre las partes."""
     comando = (
         "Add-Type -AssemblyName System.Speech; "
         "$s = New-Object System.Speech.Synthesis.SpeechSynthesizer; "
         "$s.Rate = [int]$env:LOLCOACH_RAPIDEZ; "
         "$s.Speak($env:LOLCOACH_FRASE)"
     )
-    frase = adaptar(frase)  # los nombres de los campeones, como suenan en inglés
+    frase = " ".join(adaptar(frase).split())  # los nombres de los campeones, como suenan en inglés
     rapidez = max(-10, min(10, round((velocidad - 1) * 13)))  # 1,15 -> 2; 1,3 -> 4
     try:
         proceso = subprocess.Popen(

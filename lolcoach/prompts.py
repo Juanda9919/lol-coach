@@ -391,4 +391,5 @@ def frase_hablada(consejo, largo="media", compra=None, anterior=None):
         partes.append(_compra_hablada(campos["COMPRA"], compra))
     if "OJO" in campos:
         partes.append(_frase("Ojo", campos["OJO"]))
-    return " ".join(p for p in partes if p) or None
+    # Una parte por línea: la voz hace una pausa más larga entre ellas (ver voz.PAUSA_PARTE).
+    return "\n".join(p for p in partes if p) or None
