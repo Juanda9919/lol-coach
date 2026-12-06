@@ -193,14 +193,18 @@ _hilo = None
 _bloqueo_hilo = threading.Lock()
 
 
-def hablar(frase, voz=VOZ_WINDOWS, velocidad=1.0):
+def hablar(frase, voz=VOZ_WINDOWS, velocidad=1.0, cortar=True):
     """Lee la frase sin bloquear el programa. No hace nada fuera de Windows o sin frase.
     Si llega otra mientras lee, la actual termina la oración en curso y se pasa a la nueva:
-    nunca se pisan dos voces y un consejo viejo no hace esperar al nuevo."""
+    nunca se pisan dos voces y un consejo viejo no hace esperar al nuevo.
+
+    cortar=False (los avisos cortos de la build): espera su turno sin cortar lo que se está leyendo ni lo que
+    esté en espera; un consejo que llegue después sí la corta a ella."""
     if os.name != "nt" or not frase:
         return
-    log.info("Voz: leyendo con %s a velocidad %s:\n%s", voz, velocidad, frase)
-    _encolar(frase, voz, velocidad, None)
+    log.info("Voz: leyendo con %s a velocidad %s%s:\n%s", voz, velocidad, "" if cortar else " (aviso, sin cortar)",
+             frase)
+    _encolar(frase, voz, velocidad, None, cortar)
 
 
 def probar(voz, velocidad=1.0, frase=FRASE_PRUEBA):
@@ -229,33 +233,42 @@ def esperar_lecturas(maximo=120):
         time.sleep(0.1)
 
 
-def _encolar(frase, voz, velocidad, trozos):
+def _encolar(frase, voz, velocidad, trozos, cortar=True):
     global _hilo
     with _bloqueo_hilo:
         if _hilo is None or not _hilo.is_alive():
             _hilo = threading.Thread(target=_trabajar, daemon=True, name="voz")
             _hilo.start()
-    _cola.put((frase, voz, velocidad, trozos))
+    _cola.put((frase, voz, velocidad, trozos, cortar))
 
 
 def _hay_otra():
-    return not _cola.empty()
+    """Si en la cola hay algo que corta la lectura actual: un consejo (los avisos de la build no cortan)."""
+    with _cola.mutex:
+        return any(t[4] for t in _cola.queue)
 
 
 def _trabajar():
     while True:
-        tarea, tomadas = _cola.get(), 1
-        while True:  # si se juntaron varias, solo la última: un consejo viejo ya no sirve
+        tareas = [_cola.get()]
+        while True:
             try:
-                tarea, tomadas = _cola.get_nowait(), tomadas + 1
+                tareas.append(_cola.get_nowait())
             except queue.Empty:
                 break
+        # Si se juntaron varias: de los consejos, solo el último (uno viejo ya no sirve); los avisos, todos.
+        ultimo = max((k for k, t in enumerate(tareas) if t[4]), default=None)
+        leer = [t for k, t in enumerate(tareas) if not t[4] or k == ultimo]
         try:
-            _leer(*tarea)
-        except Exception:
-            log.exception("No pude leer la frase en voz alta")
+            for k, tarea in enumerate(leer):
+                if k and _hay_otra():
+                    break  # llegó un consejo nuevo mientras tanto: pasa adelante
+                try:
+                    _leer(*tarea[:4])
+                except Exception:
+                    log.exception("No pude leer la frase en voz alta")
         finally:
-            for _ in range(tomadas):
+            for _ in tareas:
                 _cola.task_done()
 
 

@@ -10,8 +10,9 @@ import socket
 import urllib.error
 import urllib.request
 
-from .prompts import (ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach,
-                      contenido_win, system_coach, validar_reporte, validar_win)
+from .prompts import (ESQUEMA_ENFRENTAMIENTO, ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_ENFRENTAMIENTO,
+                      SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach, contenido_win, system_coach,
+                      validar_enfrentamiento, validar_reporte, validar_win)
 
 URL_POR_DEFECTO = "http://127.0.0.1:11434"
 MODELO_LOCAL_POR_DEFECTO = "qwen3.5:4b"
@@ -29,7 +30,9 @@ MUESTREO = {"top_p": 0.8, "top_k": 20}
 # Un modelo pequeño olvida las instrucciones del sistema cuando el mensaje es largo (el resumen de la
 # partida): repetirlas al final, justo antes de que responda, le ayuda mucho a respetarlas.
 RECORDATORIO_COACH = ("Recuerda: responde solo con las siete líneas del formato (AHORA, OPCIONES, A, B, COMPRA, "
-                      "OJO, VOZ), en español, sin markdown y sin una opción C. Usa los datos de CLAVES tal cual.")
+                      "OJO, VOZ), en español, sin markdown y sin una opción C. Usa los datos de CLAVES tal cual. "
+                      "En la fase de líneas, habla solo de tu zona. Cada porqué, con una habilidad (su letra y su "
+                      "nombre de HABILIDADES), un objeto o un número de CLAVES.")
 RECORDATORIO_ARAM = ("Es ARAM: habla de la pelea de 5 contra 5 (pelear o esperar, a quién apuntar, dónde pararte); "
                      "nada de farmear, CS, línea, rival de línea, jungla, dragones, ganks ni volver a base.")
 RECORDATORIO_CHAT = ("(Recuerda: en español, como máximo 120 palabras, con los datos del contexto y sin inventar "
@@ -167,11 +170,12 @@ def _con_recordatorio(mensajes, recordatorio):
 
 
 def consultar_coach(cliente, modelo, esfuerzo, resumen, motivo, nota, consejo_anterior, perfil=None, aram=False):
-    # Un modelo pequeño copia frases del consejo anterior si lo ve entero: solo se le pasa la prioridad.
-    anterior = next((linea.strip() for linea in (consejo_anterior or "").splitlines()
-                     if linea.strip().upper().startswith("AHORA:")), None)
+    # El consejo anterior no se le pasa: un modelo pequeño lo copia. Con el consejo entero copiaba frases, y con
+    # solo su prioridad (AHORA) la repetía igual en la mitad de las respuestas, incluso "Reaparecer..." estando
+    # vivo (6 consejos seguidos en una partida real). Sin él, 0 copias de 8. La voz ya no relee una prioridad
+    # repetida (frase_hablada).
     recordatorio = RECORDATORIO_COACH + (" " + RECORDATORIO_ARAM if aram else "")
-    contenido = contenido_coach(resumen, motivo, nota, anterior, perfil) + "\n\n" + recordatorio
+    contenido = contenido_coach(resumen, motivo, nota, None, perfil) + "\n\n" + recordatorio
     cuerpo = _cuerpo(cliente, modelo, system_coach(aram), [{"role": "user", "content": contenido}],
                      stream=False, temperature=0.3, num_predict=500, **MUESTREO)
     datos = cliente.json("/api/chat", cuerpo, timeout=120.0, modelo=modelo)
@@ -213,6 +217,23 @@ def win_conditions(cliente, modelo, esfuerzo, texto_composiciones, nota):
     except ValueError as e:
         raise ErrorIA("El análisis no llegó en el formato esperado; prueba de nuevo.") from e
     return validar_win(win), _uso(modelo, datos)
+
+
+def enfrentamiento(cliente, modelo, esfuerzo, hechos):
+    """Consejos para tu línea en la selección de campeones (dict validado). Devuelve (dict, uso)."""
+    contenido = hechos + (
+        "\n\nResponde solo con el JSON pedido, en español. Usa los HECHOS tal cual: no cambies quién pega desde más "
+        "lejos ni la clase de cada campeón.")
+    cuerpo = _cuerpo(cliente, modelo, SYSTEM_ENFRENTAMIENTO, [{"role": "user", "content": contenido}], stream=False,
+                     formato=ESQUEMA_ENFRENTAMIENTO, temperature=0.3, num_predict=1000, **MUESTREO)
+    datos = cliente.json("/api/chat", cuerpo, timeout=150.0, modelo=modelo)
+    if datos.get("done_reason") == "length":
+        raise ErrorIA("Los consejos quedaron cortados; prueba de nuevo.")
+    try:
+        consejo = json.loads(_PIENSA.sub("", datos.get("message", {}).get("content", "")))
+    except ValueError as e:
+        raise ErrorIA("Los consejos no llegaron en el formato esperado; prueba de nuevo.") from e
+    return validar_enfrentamiento(consejo), _uso(modelo, datos)
 
 
 def reporte(cliente, modelo, esfuerzo, hechos):

@@ -21,7 +21,8 @@ import webbrowser
 from datetime import datetime
 
 from lolcoach import (CARPETA_DATOS, CARPETA_PARTIDAS, EMPAQUETADA, RAIZ, __version__, actividad, correo, local, parche,
-                      reporte, riot, tarea, voz)
+                      reporte, riot, seleccion, tarea, voz)
+from lolcoach.build import Builds
 from lolcoach.chat import Chat
 from lolcoach.claude import MODELOS, comprobar_acceso, crear_cliente
 from lolcoach.config import (Ajustes, api_key_actual, borrar_api_key, borrar_clave_correo, clave_correo, estado_api_key,
@@ -83,10 +84,20 @@ class App:
         self._actualizando_parche = threading.Lock()
         self._intento_parche = None         # time.monotonic() del último intento de actualizar desde la app
         self._tarea = {"activa": None, "error": None}  # la tarea programada diaria (None: todavía sin mirar)
+        meta_opgg = lambda: (self.parche or {}).get("meta") if self.ajustes["parche_opgg"] else None  # noqa: E731
+        # La build de OP.GG (se apaga con el mismo interruptor que la lista de campeones por línea).
+        self.builds = Builds(self.dd, activo=lambda: self.ajustes["parche_opgg"], obtener_meta=meta_opgg)
+        # Ayuda en la selección de campeones: lee el cliente de LoL como el perfil (y se apaga con él).
+        self.seleccion = seleccion.AyudaSeleccion(
+            self.emitir, self.ajustes, self.obtener_ia, self.dd,
+            obtener_perfil=lambda: self.perfil if self.ajustes["perfil_cliente"] else None,
+            obtener_meta=meta_opgg, builds=self.builds)
         self.motor = Motor(self.emitir, self.ajustes, self.obtener_ia, self.dd,
                            al_empezar_partida=self._al_empezar_partida, obtener_perfil=self.texto_perfil,
-                           al_terminar_partida=self._al_terminar_partida)
-        self.chat = Chat(self.motor, self.ajustes, self.obtener_ia, self.emitir, obtener_perfil=self.texto_perfil)
+                           al_terminar_partida=self._al_terminar_partida, win_previa=self.seleccion.win_para_partida,
+                           builds=self.builds)
+        self.chat = Chat(self.motor, self.ajustes, self.obtener_ia, self.emitir, obtener_perfil=self.texto_perfil,
+                         obtener_seleccion=self.seleccion.para_chat)
 
     def emitir(self, tipo, datos):
         """Manda un evento a la interfaz (window.lolcoach.recibir en ui/app.js)."""
@@ -226,16 +237,18 @@ class App:
         if not self._motor_iniciado:
             a = self.ajustes
             log.info("Interfaz lista. IA: %s; coach automático %s cada %s s; voz %s; win conditions automáticas %s; "
-                     "perfil del cliente %s; reporte %s (por correo: %s); parche: OP.GG %s, tarea diaria %s",
+                     "perfil del cliente %s; ayuda en la selección %s; reporte %s (por correo: %s); parche: OP.GG %s, "
+                     "tarea diaria %s",
                      a["modelo_local"] + " (local)" if a["proveedor"] == "local" else a["modelo"] + " (Claude)",
                      _si(a["coach_auto"]), a["intervalo"], f"{a['voz_id']} ({a['voz_largo']})" if a["voz"] else "no",
-                     _si(a["win_auto"]), _si(a["perfil_cliente"]), _si(a["reporte"]), _si(a["reporte_correo"]),
-                     _si(a["parche_opgg"]), _si(a["parche_tarea"]))
+                     _si(a["win_auto"]), _si(a["perfil_cliente"]), _si(a["seleccion"]), _si(a["reporte"]),
+                     _si(a["reporte_correo"]), _si(a["parche_opgg"]), _si(a["parche_tarea"]))
             self._motor_iniciado = True
             if self._demo_inicial is not None:
                 self.motor.cargar_demo(self._demo_inicial)
             self.motor.iniciar()
             threading.Thread(target=self._vigilar_cliente_lol, daemon=True, name="perfil").start()
+            threading.Thread(target=self.seleccion.vigilar, daemon=True, name="seleccion").start()
             threading.Thread(target=self.preparar_voz, daemon=True, name="voz-preparar").start()
             threading.Thread(target=self._vigilar_parche, daemon=True, name="parche").start()
         return {
@@ -245,6 +258,7 @@ class App:
             "api_key": estado_api_key(),
             "ddragon": self.dd.version,
             "motor": self.motor.estado_publico(),
+            "seleccion": self.seleccion.estado_publico(),
             "historial": leer_historial(),
             "hay_ejemplo": EJEMPLO.exists(),
             "perfil": self.estado_perfil(),
@@ -430,6 +444,7 @@ class App:
             self._releer_perfil.wait(REVISION_CLIENTE_SEG)
 
     def ajustes_guardados(self, antes):
+        self.seleccion.despertar()  # se apaga, se enciende o se rearma con los ajustes nuevos
         if (self.ajustes["voz"], self.ajustes["voz_id"]) != (antes["voz"], antes["voz_id"]):
             threading.Thread(target=self.preparar_voz, daemon=True, name="voz-preparar").start()
         if self.ajustes["perfil_cliente"] != antes["perfil_cliente"]:
@@ -732,11 +747,17 @@ class Puente:
         return True
 
     def generar_win_conditions(self):
+        # Durante la selección de campeones (sin una partida en curso), las de la selección.
+        if self._app.seleccion.activa and self._app.motor.estado not in ("en_partida", "demo"):
+            return self._app.seleccion.generar("win")
         try:
             self._app.motor.generar_win()
         except ErrorIA as e:
             return {"ok": False, "error": str(e)}
         return {"ok": True}
+
+    def generar_consejo_seleccion(self):
+        return self._app.seleccion.generar("consejo")
 
     def estado_local(self):
         return self._app.estado_local()
@@ -812,6 +833,30 @@ def mostrar_error(texto):
         print(texto, file=sys.stderr)
 
 
+def otra_copia_abierta():
+    """Si ya hay una LoL Coach abierta con esta misma carpeta de datos, la trae al frente y devuelve True.
+
+    Un día se abrieron tres copias a la vez (varios clics mientras cargaba): las tres pedían cada consejo de la
+    selección de campeones al modelo local, que tardaba el triple, y escribían el log tres veces.
+    """
+    if os.name != "nt":
+        return False
+    import ctypes
+    import hashlib
+    global _UNICA
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.restype = ctypes.c_void_p
+    carpeta = hashlib.sha1(str(CARPETA_DATOS.resolve()).lower().encode()).hexdigest()[:16]
+    _UNICA = kernel32.CreateMutexW(None, False, f"LoLCoachUnica_{carpeta}")
+    if ctypes.get_last_error() != 183:  # ERROR_ALREADY_EXISTS
+        return False
+    ventana = ctypes.windll.user32.FindWindowW(None, "LoL Coach")
+    if ventana:
+        ctypes.windll.user32.ShowWindow(ventana, 9)  # SW_RESTORE: si estaba minimizada
+        ctypes.windll.user32.SetForegroundWindow(ventana)
+    return True
+
+
 def desinstalar(borrar_claves):
     """Lo corre el desinstalador antes de borrar el programa: quita la tarea programada (si es de esta copia) y,
     si lo pediste, tus claves del Administrador de credenciales de Windows. Devuelve el código de salida."""
@@ -845,6 +890,8 @@ def main():
         return actualizar_parche.main()
     if args.desinstalar or args.borrar_claves:
         return desinstalar(args.borrar_claves)
+    if not args.demo and otra_copia_abierta():
+        return 0
     configurar_log()
     log.info("LoL Coach %s abierto%s%s", __version__, " (instalada)" if EMPAQUETADA else "",
              " (partida de prueba)" if args.demo else "")
@@ -887,6 +934,7 @@ def main():
 
 
 _MUTEX = None  # se queda abierto mientras la app esté abierta
+_UNICA = None  # el de otra_copia_abierta(): que no se abra una segunda copia
 
 if __name__ == "__main__":
     try:

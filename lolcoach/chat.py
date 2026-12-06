@@ -16,13 +16,15 @@ log = logging.getLogger(__name__)
 
 
 class Chat:
-    def __init__(self, motor, ajustes, obtener_ia, emitir, obtener_perfil=None):
+    def __init__(self, motor, ajustes, obtener_ia, emitir, obtener_perfil=None, obtener_seleccion=None):
         self._motor = motor
         self._ajustes = ajustes
         self._obtener_ia = obtener_ia
         self._emitir = emitir
         # obtener_perfil(yo, completo): tu perfil de Riot en texto para la IA, o None
         self._obtener_perfil = obtener_perfil or (lambda yo=None, completo=False: None)
+        # obtener_seleccion(): {"texto", "yo"} de la selección de campeones en curso, o None
+        self._obtener_seleccion = obtener_seleccion or (lambda: None)
         self._historial = []
         self._ocupado = threading.Lock()
         self._registro_sesion = None
@@ -89,6 +91,17 @@ class Chat:
     def _contexto(self):
         m = self._motor
         l = ["[Contexto generado por la app]"]
+        seleccion = self._obtener_seleccion() if m.estado not in ("en_partida", "demo") else None
+        if seleccion:
+            # La partida anterior ya no importa: se habla de la que está por empezar.
+            l.append("Situación: está en la selección de campeones, antes de la partida.")
+            if self._ajustes["nota"]:
+                l.append(f"Lo que el jugador quiere trabajar: {self._ajustes['nota']}")
+            perfil = self._obtener_perfil(seleccion["yo"], True)
+            if perfil:
+                l.append(perfil)
+            l.append(seleccion["texto"])
+            return "\n".join(l)
         if m.ultimo_data is None:
             l.append("Situación: no hay ninguna partida en curso ni jugada desde que abrió la app.")
         else:
@@ -112,5 +125,5 @@ class Chat:
             l.append("Win conditions calculadas: " + m.win.get("resumen", "") + " Cómo gana su equipo: "
                      + "; ".join(m.win.get("como_ganamos", [])))
         if m.ultimo_data is not None:
-            l.append("Estado de la partida:\n" + resumir(m.ultimo_data, m.dd)[0])
+            l.append("Estado de la partida:\n" + resumir(m.ultimo_data, m.dd, getattr(m, "plan", None))[0])
         return "\n".join(l)

@@ -11,6 +11,9 @@ Al abrir una partida del historial en la app se lee entera (los 10 campeones) so
 demás jugadores se usa su campeón y lo que hicieron en esa partida, nunca su nombre ni su rango, y no se
 guarda nada en disco.
 
+Durante la selección de campeones se lee la sesión de la selección (ver seleccion.py): de ella se usan solo los
+campeones, las posiciones y los baneos; nunca nombres ni Riot IDs, y tampoco se guarda en disco.
+
 Riot no da soporte oficial a esta API para aplicaciones de terceros (un parche puede cambiarla), pero
 ver tus propias estadísticas e historial es un uso que su política acepta.
 """
@@ -147,8 +150,26 @@ class ClienteLoL:
         return (self._get("/lol-ranked/v1/current-ranked-stats", {}) or {}).get("queues") or []
 
     def maestria(self, cantidad=5):
+        """Tu maestría con tus campeones, de mayor a menor (cantidad None: todos)."""
         lista = self._get("/lol-champion-mastery/v1/local-player/champion-mastery", []) or []
         return sorted(lista, key=lambda m: -(m.get("championPoints") or 0))[:cantidad]
+
+    def fase(self):
+        """En qué está el cliente: "Lobby", "Matchmaking", "ChampSelect", "InProgress"... (None si no se sabe)."""
+        fase = self._get("/lol-gameflow/v1/gameflow-phase", None)
+        return fase if isinstance(fase, str) else None
+
+    def seleccion(self):
+        """La sesión de la selección de campeones, o None si no hay ninguna. Trae datos de los demás jugadores:
+        seleccion.limpiar() se queda solo con los campeones y descarta el resto en cuanto llega."""
+        return self._get("/lol-champ-select/v1/session", None)
+
+    def cola_actual(self):
+        """(id de la cola, mapa, modo) de la partida que se está armando. De la sesión solo se usa la cola."""
+        d = self._get("/lol-gameflow/v1/session", {}) or {}
+        cola = (d.get("gameData") or {}).get("queue") or {}
+        mapa = cola.get("mapId") or (d.get("map") or {}).get("id")
+        return cola.get("id"), mapa, cola.get("gameMode") or (d.get("map") or {}).get("gameMode")
 
     def partidas(self, cantidad=PARTIDAS_A_LEER):
         """(plataforma, juegos) de tu historial. El cliente trae solo tu línea de cada partida."""

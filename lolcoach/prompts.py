@@ -16,14 +16,18 @@ SYSTEM_COACH = f"""Eres un coach de League of Legends que acompaña en vivo a un
 
 Reglas:
 - Basa todo en el resumen. Si un dato no está, no lo inventes.
-- El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, su rival directo, quién va por delante, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, su rival directo, su zona en la fase de líneas, quién va por delante, la amenaza principal y por qué, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- Después viene HABILIDADES: qué hace cada habilidad del jugador y de los enemigos que más le importan, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí (por ejemplo, "tu E, Espada del Cénit"); no inventes habilidades ni efectos.
 - Da opciones con su porqué y deja la decisión al jugador; no des una única orden. Las opciones A y B son jugadas (qué hacer en el mapa); la compra va solo en COMPRA.
+- Cada porqué y cada riesgo tienen que ser concretos: una habilidad de HABILIDADES, un objeto terminado o una diferencia de nivel, oro o kills de CLAVES. Nada de "tiene ventaja" sin decir cuál.
 - {REGLAS_RIOT}
 - Piensa en los próximos 60 a 90 segundos: estado de la línea, objetivos, rotaciones, cuándo volver a base y qué comprar con el oro que tiene.
+- En la fase de líneas (hasta el minuto 14), habla de su zona, la de CLAVES: su línea, sus rivales de línea y el jungla enemigo. No le des jugadas sobre otras líneas ni sobre enemigos que no están en su zona, salvo para pelear un objetivo (dragón, larvas o Heraldo).
+- Si juega de soporte, no le hables de farmear ni de CS: su trabajo es ganar los intercambios junto a su tirador, protegerlo, poner y quitar visión y acompañar a su jungla en los objetivos.
 - Ten en cuenta su rol, su campeón, sus objetos y cómo va frente a su rival directo.
 - Las torres e inhibidores ya vienen marcados como aliados o enemigos respecto al jugador.
 - Si el jugador acaba de morir, céntrate en qué comprar y qué hacer al reaparecer.
-- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen.
+- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen. Si CLAVES trae "Tu build", la compra sigue esa build: lo que dice "Con tus ... de oro" y, si es una parte, para qué objeto de la build es.
 - Si te pasan tu consejo anterior, no lo repitas igual: actualízalo con lo que cambió.
 - Si recibes el PERFIL DEL JUGADOR (su rango y sus partidas anteriores, de la API oficial de Riot), úsalo para ajustar el consejo a su nivel y a su experiencia con el campeón (por ejemplo, si muere mucho o farmea poco). No lo confundas con el estado de esta partida.
 
@@ -33,7 +37,7 @@ OPCIONES:
 A) <opción> - <por qué>
 B) <opción> - <por qué>
 COMPRA: <qué comprar en la próxima vuelta a base, según su oro>
-OJO: <un riesgo concreto a vigilar>
+OJO: <un riesgo concreto a vigilar y su porqué>
 VOZ: <una frase de máximo 12 palabras para leer en voz alta>"""
 
 # ARAM tiene otro prompt, no una regla más en el de la Grieta: con "estado de la línea, objetivos, rotaciones y cuándo
@@ -49,11 +53,12 @@ Cómo es ARAM:
 Reglas:
 - Basa todo en el resumen. Si un dato no está, no lo inventes.
 - El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, cuántos están vivos en cada equipo, quién va por delante, el enemigo mejor equipado, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- Después viene HABILIDADES: qué hace cada habilidad del jugador y de la mayor amenaza, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí; no inventes habilidades ni efectos. Cada porqué, con una habilidad, un objeto o un número del resumen.
 - Da opciones con su porqué y deja la decisión al jugador; no des una única orden. Las opciones A y B son jugadas de pelea: si conviene pelear ya o esperar, a quién apuntar, dónde pararse según su campeón, cuándo retroceder o empujar la torre. La compra va solo en COMPRA.
 - {REGLAS_RIOT}
 - Piensa en los próximos 30 a 60 segundos de pelea en equipo.
 - Si el jugador acaba de morir, céntrate en qué comprar ahora y en qué hacer al reaparecer.
-- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen.
+- Para COMPRA, si CLAVES trae objetos que puede pagar, elige uno de esos (el primero suele ser el mejor) con su nombre exacto y di en pocas palabras para qué le sirve, sin copiar precios ni estadísticas. Si CLAVES dice "Nada que comprar", escribe solo: Nada por ahora. No nombres objetos que no estén en el resumen. Si CLAVES trae "Tu build", la compra sigue esa build: lo que dice "Con tus ... de oro" y, si es una parte, para qué objeto de la build es.
 - Si te pasan tu consejo anterior, no lo repitas igual: actualízalo con lo que cambió.
 
 Responde exactamente con este formato de siete líneas, con dos opciones (A y B), en español y sin markdown:
@@ -88,12 +93,25 @@ SYSTEM_WIN = f"""Eres un analista de League of Legends. Recibes las composicione
 - En español, concreto y accionable: cada punto en una frase.
 - como_ganamos y como_ganan_ellos: 3 puntos cada uno, sobre la composición (iniciación, alcance, escalado, presión en las líneas laterales, control de objetivos).
 - tu_plan: 2 o 3 frases para el campeón y el rol del jugador dentro de esa condición de victoria.
-- amenazas: los 2 campeones enemigos más peligrosos para el jugador, con el nombre exactamente como aparece en la lista, por qué y cómo jugar contra ellos.
+- amenazas: los 2 campeones enemigos más peligrosos para el jugador, con el nombre exactamente como aparece en la lista, por qué (si están, con su definitiva de "Definitivas de los enemigos" o con sus objetos) y cómo jugar contra ellos.
 - fases: qué equipo se ve más fuerte en el juego temprano, medio y tardío según las composiciones, y qué hacer en cada uno. favorito es "nosotros" (el equipo del jugador), "ellos" (el equipo enemigo) o "parejo".
 - Si es ARAM (o una variante, como ARAM: Caos): hay un solo carril y se pelea 5 contra 5 toda la partida. Habla de peleas en equipo (iniciación, alcance, desgaste a distancia, aguante, quién escala mejor), no de líneas laterales, jungla ni objetivos.
 - Si la partida ya empezó, ajusta el análisis al marcador, los objetivos y los objetos (el estado trae CLAVES ya calculadas por la app: úsalas y no las contradigas).
 - Los campeones de "Su equipo" son aliados del jugador y los de "Equipo enemigo" son rivales: no los mezcles.
 - Es un análisis de composición: {REGLAS_RIOT}"""
+
+SYSTEM_ENFRENTAMIENTO = f"""Eres un coach de League of Legends. El jugador está en la selección de campeones, antes de que empiece la partida, y quiere saber cómo jugar su línea. Recibes los HECHOS que calculó la app (campeones, clases, alcance, tipo de daño y, si los hay, datos del parche y de sus partidas): son correctos, úsalos y no digas lo contrario.
+
+- En español y en segunda persona, concreto y accionable: cada punto en una frase corta.
+- resumen: 1 o 2 frases con la idea clave del enfrentamiento (quién quiere pelear, quién quiere esperar y por qué).
+- primeros_niveles: 1 o 2 frases sobre cómo jugar los niveles 1 a 3 (intercambios, posición, oleada).
+- como_ganarle: 3 puntos para ganar la línea (cuándo intercambiar, cómo manejar la oleada, cuándo pedir ayuda a tu jungla). Si el jugador es el jungla, él es el jungla de su equipo: habla de su ruta, de a qué línea ganquear y de cuándo pelear con el jungla rival, y no le digas que pida ayuda a su jungla.
+- cuidado_con: 2 puntos sobre lo más peligroso del rival o de su jungla, con el porqué (una habilidad de HABILIDADES o el consejo de Riot) y cómo evitarlo.
+- Si no se sabe quién es el rival, da un plan para el campeón del jugador en su línea, contra cualquiera.
+- Los campeones marcados como aliados juegan contigo: puedes pedir su ayuda, pero nunca los pongas como peligro. El peligro son tu rival y los enemigos.
+- HABILIDADES trae qué hace cada habilidad, según Riot. Si nombras una, usa su letra y su nombre tal como aparecen ahí (por ejemplo, "tu E, Espada del Cénit") y di para qué sirve en este enfrentamiento. No inventes habilidades ni efectos, y no hables de habilidades de campeones que no estén en HABILIDADES.
+- No nombres objetos ni runas y no inventes números (porcentajes, daño ni segundos).
+- Es una guía para antes de la partida: {REGLAS_RIOT}"""
 
 SYSTEM_REPORTE = f"""Eres un coach de League of Legends que analiza una partida que el jugador acaba de terminar. Recibes los HECHOS de la partida, calculados por la app a partir de la API oficial del juego y del historial del cliente (son correctos: úsalos tal cual y no inventes otros), y a veces su perfil y los consejos que le dio la app durante la partida. Escribes un reporte detallado y honesto para que mejore.
 
@@ -183,6 +201,19 @@ ESQUEMA_WIN = {
 }
 
 
+ESQUEMA_ENFRENTAMIENTO = {
+    "type": "object",
+    "properties": {
+        "resumen": {"type": "string"},
+        "primeros_niveles": {"type": "string"},
+        "como_ganarle": {"type": "array", "items": {"type": "string"}},
+        "cuidado_con": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["resumen", "primeros_niveles", "como_ganarle", "cuidado_con"],
+    "additionalProperties": False,
+}
+
+
 class ErrorIA(Exception):
     """Error de cualquiera de los dos motores, con un mensaje pensado para el jugador."""
 
@@ -230,6 +261,22 @@ def validar_win(datos):
     if not ok:
         raise ErrorIA("El análisis no llegó en el formato esperado; prueba de nuevo.")
     return datos
+
+
+def validar_enfrentamiento(datos):
+    """Comprueba la forma del JSON de los consejos para el enfrentamiento de la selección de campeones."""
+    def textos(v):
+        return isinstance(v, list) and all(isinstance(x, str) for x in v) and any(x.strip() for x in v)
+
+    ok = (isinstance(datos, dict)
+          and all(isinstance(datos.get(k), str) and datos[k].strip() for k in ("resumen", "primeros_niveles"))
+          and textos(datos.get("como_ganarle")) and textos(datos.get("cuidado_con")))
+    if not ok:
+        raise ErrorIA("Los consejos no llegaron en el formato esperado; prueba de nuevo.")
+    # Un modelo pequeño a veces se alarga o deja puntos vacíos.
+    return {"resumen": datos["resumen"].strip(), "primeros_niveles": datos["primeros_niveles"].strip(),
+            "como_ganarle": [x.strip() for x in datos["como_ganarle"] if x.strip()][:4],
+            "cuidado_con": [x.strip() for x in datos["cuidado_con"] if x.strip()][:3]}
 
 
 def validar_reporte(datos):
@@ -332,7 +379,8 @@ def ajustar_compra(consejo, compra):
         elif not objetos_nombrados(resto, [o["nombre"] for o in compra["objetos"]]):
             mejor = compra["objetos"][0]
             cuando = "" if compra["ya"] else ", cuando mueras"
-            lineas[i] = f"COMPRA: {mejor['nombre']} ({mejor['costo']} de oro){cuando}."
+            para = f", para {compra['para']}" if compra.get("para") else ""
+            lineas[i] = f"COMPRA: {mejor['nombre']} ({mejor['costo']} de oro){para}{cuando}."
         break
     return "\n".join(lineas)
 
@@ -349,7 +397,9 @@ def _compra_hablada(texto, compra):
         if not nombres:
             return None
         lista = " o ".join(nombres)
-        return f"Compra: {lista}." if compra["ya"] else f"Cuando mueras, compra {lista}."
+        # Una parte de un objeto de la build: también para qué es ("Compra: Gemaluz, para Relicario...").
+        para = f", para {compra['para']}" if compra.get("para") else ""
+        return f"Compra: {lista}{para}." if compra["ya"] else f"Cuando mueras, compra {lista}{para}."
     # Sin los datos de la tienda: lo que escribió la IA, sin lo que no se entiende de oído.
     if NADA_QUE_COMPRAR.search(_sin_tildes(texto.strip())):
         return None
@@ -371,12 +421,13 @@ def _frase(prefijo, texto):
     return texto + "."
 
 
-def frase_hablada(consejo, largo="media", compra=None, anterior=None):
+def frase_hablada(consejo, largo="media", compra=None, anterior=None, con_compra=True):
     """El texto que se lee en voz alta de un consejo automático (ver LARGOS_VOZ), o None.
     Sale de las líneas que la IA ya escribió, así que no cuesta ni tarda más.
 
     compra: est["compra"] de analisis.resumir, para leer solo objetos que de verdad puede pagar.
     anterior: el consejo anterior; si la prioridad (AHORA) es casi la misma, no se vuelve a leer.
+    con_compra: False si la voz acaba de decir qué comprar (los avisos de la build): no se repite.
     """
     campos, opciones = _campos(consejo)
     if largo == "corta" or "AHORA" not in campos:
@@ -387,7 +438,7 @@ def frase_hablada(consejo, largo="media", compra=None, anterior=None):
         partes.append(_frase("", campos["AHORA"]))
     if largo == "completa":
         partes += [_frase(f"Opción {letra}", texto) for letra, texto in opciones]
-    if "COMPRA" in campos:
+    if "COMPRA" in campos and con_compra:
         partes.append(_compra_hablada(campos["COMPRA"], compra))
     if "OJO" in campos:
         partes.append(_frase("Ojo", campos["OJO"]))

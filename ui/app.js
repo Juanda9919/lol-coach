@@ -12,6 +12,7 @@
     voces: [], probandoVoz: false,
     estado: "esperando", partida: null, consejos: [], coachPausado: null,
     win: null, winCargando: false, winError: null,
+    seleccion: { activa: false }, seleccionFin: null, selMontada: false,  // la selección de campeones
     historial: [], tab: "partida", chatOcupado: false, tablaCS: false,
     partidaAbierta: null, detalles: {}, versionDetalles: 0,  // el detalle de las partidas del historial
     perfil: { perfil: null, error: null, activado: true, cliente: false, actualizando: false },
@@ -122,7 +123,8 @@
     const p = S.partida;
     let clase = "", texto = "Esperando partida";
     const modo = p && p.modo_nombre ? ` · ${p.modo_nombre}` : "";
-    if (S.estado === "en_partida" && p) { clase = "en-partida"; texto = `En partida${modo} · ${p.minuto}`; }
+    if (enSeleccion()) { clase = "seleccion"; texto = `Selección de campeones · ${S.seleccion.cola}`; }
+    else if (S.estado === "en_partida" && p) { clase = "en-partida"; texto = `En partida${modo} · ${p.minuto}`; }
     else if (S.estado === "terminada" && p) { clase = "terminada"; texto = "Partida terminada" + (p.terminada ? ` · ${resultadoTexto(p.terminada)}` : ""); }
     else if (S.estado === "demo" && p) { clase = "demo"; texto = `Partida de prueba${modo} · ${p.minuto}`; }
     else if (p) texto = "Esperando la siguiente partida";
@@ -135,7 +137,23 @@
     const panel = $("#tab-partida");
     const p = S.partida;
     // El atajo del chat sobre el rival de línea no tiene sentido en ARAM (no hay rival directo).
-    $("#chip-rival").textContent = p && p.aram ? "¿A quién apunto en las peleas?" : "¿Cómo juego contra mi rival?";
+    const aram = enSeleccion() ? S.seleccion.modo === "aram" : p && p.aram;
+    $("#chip-rival").textContent = aram ? "¿A quién apunto en las peleas?" : "¿Cómo juego contra mi rival?";
+    // Durante la selección de campeones, su vista (aunque haya datos de la partida anterior).
+    if (enSeleccion()) {
+      if (!S.selMontada) {
+        S.selMontada = true;
+        S.montado = false;
+        for (const k of Object.keys(S.firmas)) if (k === "vacio" || k.startsWith("sel-")) delete S.firmas[k];
+        panel.replaceChildren(montarSeleccion());
+      }
+      pintarSeleccion();
+      return;
+    }
+    if (S.selMontada) {
+      S.selMontada = false;
+      delete S.firmas.vacio;
+    }
     if (!p) {
       S.montado = false;
       renderSi("vacio", [S.hayEjemplo], () => panel.replaceChildren(vistaVacia()));
@@ -152,6 +170,7 @@
     renderSi("banner", [S.estado, p.terminada, S.coachPausado], () => pintarBanner($("#p-banner")));
     renderSi("yo", [p.yo, p.minuto, p.rival && p.rival.valor, S.ddv, S.ajustes.meta_cs, p.aram, p.modo_nombre,
       p.aram ? promedioValor(p.enemigos) : null], () => pintarYo($("#p-yo")));
+    renderSi("build", [p.build, S.ddv], () => pintarBuild($("#p-build"), p.build, false));
     renderSi("duelo", [p.yo, p.rival, S.ddv, p.aram, p.aram ? [p.aliados, p.enemigos] : null], () => pintarDuelo($("#p-duelo")));
     renderSi("objetivos", [p.equipos, p.aram], () => pintarObjetivos($("#p-objetivos")));
     if (anchoGrafico > 0) {
@@ -207,6 +226,7 @@
     const grid = h("div", { class: "partida-grid" },
       h("div", { id: "p-banner", class: "span-2" }),
       h("div", { id: "p-yo", class: "tarjeta span-2" }),
+      h("div", { id: "p-build", class: "tarjeta span-2", hidden: true }),
       h("div", { id: "p-duelo", class: "tarjeta" }),
       h("div", { id: "p-objetivos", class: "tarjeta" }),
       grafico,
@@ -590,32 +610,391 @@
   }
   const ocultarTooltip = () => { $("#tooltip").hidden = true; };
 
-  // ---------------------------------------------------------------- pestaña Win conditions
-  function renderWin() {
-    const enemigos = S.partida ? S.partida.enemigos.map((e) => [e.campeon, e.icono]) : [];
-    renderSi("win", [S.win, S.winCargando, S.winError, !!S.partida, S.ddv, enemigos], () => pintarWin($("#tab-win"), enemigos));
+  // ---------------------------------------------------------------- selección de campeones (pestaña Partida)
+  // Mientras eliges campeón: tus números con él, tu rival de línea probable (solo el campeón), consejos de la IA
+  // para ese enfrentamiento y las win conditions, para leerlos con calma antes de que cargue la partida.
+  const enSeleccion = () => !!(S.seleccion && S.seleccion.activa) && S.estado !== "en_partida" && S.estado !== "demo";
+  const nombreLinea = (pos) => POS[pos] || "";
+  const textoClases = (c) => (c.clases || []).map((x) => x[0].toUpperCase() + x.slice(1)).join(" · ");
+  const textoAlcance = (c) => (c.alcance == null ? "" : `${c.distancia ? "a distancia" : "cuerpo a cuerpo"} (alcance ${c.alcance})`);
+  const unir = (lista) => lista.filter(Boolean).join(" · ");
+  const poner = (cont, ...hijos) => cont.replaceChildren(...hijos.filter(Boolean));  // replaceChildren(null) escribe "null"
+
+  function montarSeleccion() {
+    return h("div", { class: "partida-grid sel" },
+      h("div", { id: "sel-cab", class: "span-2" }),
+      h("div", { id: "sel-yo", class: "tarjeta" }),
+      h("div", { id: "sel-rival", class: "tarjeta" }),
+      h("div", { id: "sel-build", class: "tarjeta span-2", hidden: true }),
+      h("div", { id: "sel-consejo", class: "tarjeta span-2" }),
+      h("div", { id: "sel-win", class: "tarjeta span-2" }),
+      h("div", { id: "sel-aliados", class: "tarjeta" }),
+      h("div", { id: "sel-enemigos", class: "tarjeta" }),
+      h("p", { class: "sel-nota span-2", text: "De la selección solo se leen campeones, posiciones y baneos: nunca nombres ni "
+        + "Riot IDs, y no se guarda nada. La línea de cada rival es una estimación con la lista de OP.GG del parche "
+        + "(el cliente no la dice)." }));
   }
 
-  function pintarWin(panel, enemigos) {
-    const w = S.win;
+  function pintarSeleccion() {
+    const s = S.seleccion;
+    const grieta = s.modo === "grieta";
+    renderSi("sel-cab", [s.cola, s.fase], () => pintarCabSeleccion($("#sel-cab")));
+    actualizarReloj();
+    // Sin líneas (ARAM y otros modos) no hay rival de línea: tu campeón ocupa todo el ancho.
+    $("#sel-yo").classList.toggle("span-2", !grieta);
+    $("#sel-rival").hidden = !grieta;
+    renderSi("sel-yo", [s.yo, s.numeros, s.modo, S.ddv], () => pintarSelYo($("#sel-yo")));
+    if (grieta) {
+      renderSi("sel-rival", [s.rival, s.yo, s.ciega, s.por_elegir, s.frecuentes, s.enemigos, S.ddv], () => pintarSelRival($("#sel-rival")));
+    }
+    renderSi("sel-build", [s.build, S.ddv], () => pintarBuild($("#sel-build"), s.build, true));
+    $("#sel-consejo").hidden = !grieta;
+    if (grieta) {
+      renderSi("sel-consejo", [s.consejo, s.consejo_cargando, s.consejo_error, s.puede_consejo, s.yo && s.yo.fijado,
+        !!s.rival, s.ciega, s.por_elegir, S.ddv], () => pintarSelConsejo($("#sel-consejo")));
+    }
+    renderSi("sel-aliados", [s.aliados, s.baneos.aliados, s.modo, S.ddv],
+      () => pintarSelEquipo($("#sel-aliados"), "Tu equipo", s.aliados, s.baneos.aliados, "aliado"));
+    renderSi("sel-enemigos", [s.enemigos, s.por_elegir, s.ciega, s.baneos.enemigos, s.modo, S.ddv],
+      () => pintarSelEquipo($("#sel-enemigos"), "Equipo enemigo", s.enemigos, s.baneos.enemigos, "enemigo"));
+    $("#sel-win").hidden = s.modo === "otro";
+    if (s.modo !== "otro") {
+      renderSi("sel-win", [s.win, s.win_cargando, s.win_error, s.puede_win, s.ciega, S.ddv], () => pintarSelWin($("#sel-win")));
+    }
+  }
+
+  function pintarCabSeleccion(cont) {
+    const s = S.seleccion;
+    cont.replaceChildren(h("div", { class: "sel-cab" },
+      h("div", { class: "sel-cab-texto" },
+        h("h2", { text: "Selección de campeones" }),
+        h("p", { class: "texto-2", text: `${s.cola} · Léelo con calma antes de que cargue la partida: las win conditions pasan solas a la partida.` })),
+      h("div", { class: "sel-reloj" },
+        h("span", { class: "sel-fase", text: s.fase || "" }),
+        h("span", { class: "sel-segundos", id: "sel-segundos" }))));
+  }
+
+  // El reloj del turno: el cliente da los segundos que quedan y aquí se descuentan entre lectura y lectura.
+  function actualizarReloj() {
+    const el = document.getElementById("sel-segundos");
+    if (el) el.textContent = S.seleccionFin == null ? "" : mmss(Math.max(0, (S.seleccionFin - Date.now()) / 1000));
+  }
+
+  function estadoCampeon(c) {
+    if (c.fijado) return h("span", { class: "chip-estado fijado", text: "Fijado" });
+    return h("span", { class: "chip-estado", text: "Sin fijar" });
+  }
+
+  function pintarSelYo(cont) {
+    const s = S.seleccion, yo = s.yo, n = s.numeros;
+    const titulo = h("h3", { class: "tarjeta-titulo" }, "Tu campeón", yo ? h("span", { class: "extra" }, estadoCampeon(yo)) : null);
+    if (!yo) {
+      cont.replaceChildren(titulo, h("p", { class: "vacio-simple", text: "Todavía no elegiste campeón. Cuando lo hagas, aquí verás tus números con él." }));
+      return;
+    }
+    const linea = yo.posicion ? nombreLinea(yo.posicion) + (yo.posicion_estimada ? " (estimada)" : "") : "";
+    const cab = h("div", { class: "sel-campeon" },
+      avatar(yo.id, yo.nombre, 56),
+      h("div", { class: "sel-campeon-texto" },
+        h("div", { class: "sel-nombre", text: yo.nombre }),
+        h("div", { class: "sel-sub", text: unir([linea, (yo.hechizos || []).map((x) => x.nombre).join(" y ")]) }),
+        h("div", { class: "sel-sub", text: unir([textoClases(yo), textoAlcance(yo)]) })));
+    const tiles = [];
+    if (n && n.perfil) {
+      tiles.push(n.partidas
+        ? tile("Tus partidas con él", `${n.partidas} de ${n.de}`, `${n.victorias} ${n.victorias === 1 ? "ganada" : "ganadas"} (${Math.round((100 * n.victorias) / n.partidas)} %)`)
+        : tile("Tus partidas con él", "Ninguna", `en tus últimas ${n.de}`));
+      if (n.partidas) tiles.push(tile("Tu KDA con él", nf1.format(n.kda), n.medias ? n.medias.map((x) => nf1.format(x)).join(" / ") + " por partida" : ""));
+    }
+    if (n && n.maestria) tiles.push(tile("Maestría", `Nivel ${n.maestria.nivel}`, `${num(n.maestria.puntos)} puntos`));
+    if (n && n.meta) {
+      tiles.push(h("div", { class: "tile" },
+        h("div", { class: "tile-etiqueta", text: `En el parche (${n.meta.linea})` }),
+        h("div", { class: "tile-valor" }, h("span", { class: `tier tier-${n.meta.tier} tier-grande`, text: TIERS[n.meta.tier] || n.meta.tier })),
+        h("div", { class: "tile-sub", text: `${pct(n.meta.victorias)} de victorias · OP.GG` })));
+    }
+    const pie = n && !n.perfil
+      ? h("p", { class: "sel-ayuda", text: "Tus partidas con este campeón salen de tu perfil: actívalo en Ajustes → Perfil y reportes." })
+      : null;
+    poner(cont, titulo, cab, tiles.length ? h("div", { class: "tiles sel-tiles" }, ...tiles) : null, pie);
+  }
+
+  function pintarSelRival(cont) {
+    const s = S.seleccion, r = s.rival, yo = s.yo;
+    const certeza = r ? (r.prob >= 0.75 ? "muy probable" : r.prob >= 0.5 ? "probable" : "posible") : null;
+    const titulo = h("h3", { class: "tarjeta-titulo" }, "Tu rival de línea",
+      r ? h("span", { class: "extra" }, h("span", { class: "chip-estado", title: `${Math.round(r.prob * 100)} % según la estimación`, text: certeza })) : null);
+    const vacio = (texto) => cont.replaceChildren(titulo, h("p", { class: "vacio-simple", text: texto }));
+    if (!r) {
+      if (s.ciega && s.frecuentes && s.frecuentes.length) {
+        return poner(cont, titulo,
+          h("p", { class: "sel-ayuda-arriba", text: `En esta cola los rivales no se ven hasta la pantalla de carga. Los más elegidos en ${nombreLinea(yo.posicion)} este parche, según OP.GG:` }),
+          h("ul", { class: "sel-equipo" }, ...s.frecuentes.map((c) => h("li", { class: "sel-fila" },
+            avatar(c.id, c.nombre, 32),
+            h("span", { class: "sel-fila-nombre", text: c.nombre }),
+            h("span", { class: "sel-pos" }, h("span", { class: `tier tier-${c.tier}`, text: TIERS[c.tier] || c.tier }),
+              c.eleccion != null ? ` elegido en el ${pct(c.eleccion)} de las partidas` : "")))));
+      }
+      if (s.ciega) return vacio("En esta cola los rivales no se ven hasta la pantalla de carga: los consejos son para tu campeón en tu línea.");
+      if (!yo || !yo.posicion) return vacio("Elige tu campeón y te digo contra quién juegas.");
+      if (s.por_elegir) return vacio(`Tu rival todavía no eligió (faltan ${s.por_elegir} ${s.por_elegir === 1 ? "rival" : "rivales"}).`);
+      return vacio(`No veo a nadie que suela jugar ${nombreLinea(yo.posicion)} en el equipo rival.`);
+    }
+    const cab = h("div", { class: "sel-campeon" },
+      avatar(r.id, r.nombre, 56),
+      h("div", { class: "sel-campeon-texto" },
+        h("div", { class: "sel-nombre", text: r.nombre }),
+        h("div", { class: "sel-sub", text: unir([nombreLinea(r.posicion) || null, textoClases(r)]) }),
+        h("div", { class: "sel-sub", text: textoAlcance(r) })));
+    const datos = [];
+    if (yo && yo.alcance != null && r.alcance != null) {
+      const dif = r.alcance - yo.alcance;
+      datos.push(h("li", { text: dif > 50 ? `Pega desde más lejos que tú (${dif} más de alcance).`
+        : dif < -50 ? `Tú pegas desde más lejos (${-dif} más de alcance).` : "Tienen un alcance parecido." }));
+    }
+    if (r.meta) {
+      datos.push(h("li", null, h("span", { class: `tier tier-${r.meta.tier}`, text: TIERS[r.meta.tier] || r.meta.tier }),
+        ` en ${r.meta.linea} este parche, con ${pct(r.meta.victorias)} de victorias (OP.GG).`));
+    }
+    // Quién más importa en tu zona del mapa: el jungla rival y, abajo, la otra mitad de la pareja rival.
+    const zona = { BOTTOM: [["UTILITY", "Su soporte"]], UTILITY: [["BOTTOM", "Su tirador"]] }[yo.posicion] || [];
+    if (yo.posicion !== "JUNGLE") zona.push(["JUNGLE", "Su jungla"]);
+    const cerca = zona.map(([pos, rotulo]) => [rotulo, s.enemigos.find((e) => e.posicion === pos && e.id !== r.id)]).filter(([, e]) => e);
+    if (cerca.length) {
+      datos.push(h("li", { text: cerca.map(([rotulo, e]) => `${rotulo}: ${e.nombre}`).join(" · ") + " (estimado)." }));
+    }
+    poner(cont, titulo, cab, datos.length ? h("ul", { class: "sel-datos" }, ...datos) : null,
+      h("p", { class: "sel-ayuda", text: "Estimado con las partidas por línea de la lista de OP.GG: el cliente no dice qué línea juega cada rival." }));
+  }
+
+  function pintarSelConsejo(cont) {
+    const s = S.seleccion, c = s.consejo, yo = s.yo;
+    const subtitulo = c
+      ? `${c.rival ? `${c.campeon} contra ${c.rival}` : `${c.campeon} en ${c.linea}`} · por ${c.autor}`
+      : "Consejos de la IA para el enfrentamiento, antes de que empiece la partida.";
+    const boton = h("button", { class: "boton" + (c ? "" : " primario"), disabled: !s.puede_consejo || s.consejo_cargando,
+      onclick: generarConsejoSel, text: s.consejo_cargando ? "Pensando…" : c ? "Actualizar" : "Generar" });
+    const cab = h("div", { class: "sel-bloque-cab" },
+      h("div", null, h("h3", { text: "Cómo jugar tu línea" }), h("p", { class: "texto-2 chico", text: subtitulo })), boton);
+    const cuerpo = [];
+    if (s.consejo_error && !s.consejo_cargando) cuerpo.push(cajaError(s.consejo_error));
+    if (c) {
+      const bloque = (titulo, contenido, clase) => h("div", { class: "sel-bloque" + (clase ? " " + clase : "") }, h("h4", { text: titulo }), contenido);
+      const lista = (items) => h("ul", null, items.map((t) => h("li", { text: t })));
+      cuerpo.push(h("div", { class: s.consejo_cargando ? "recargando" : "" },
+        h("p", { class: "sel-resumen", text: c.resumen }),
+        h("div", { class: "sel-cols" },
+          bloque("Niveles 1 a 3", h("p", { text: c.primeros_niveles })),
+          bloque(c.rival ? `Cómo ganarle a ${c.rival}` : "Cómo ganar tu línea", lista(c.como_ganarle)),
+          bloque("Cuidado con", lista(c.cuidado_con), "peligro"))));
+    } else if (s.consejo_cargando) {
+      cuerpo.push(cargando(esLocal() ? "Preparando los consejos con la IA local… unos segundos." : "Preparando los consejos…"));
+    } else if (!s.consejo_error) {
+      let texto = "Elige tu campeón y te digo cómo jugar tu línea.";
+      if (s.puede_consejo && !(yo && yo.fijado)) texto = "Los pido solos cuando fijes tu campeón (o pulsa Generar).";
+      else if (s.puede_consejo && !s.rival && s.por_elegir) texto = "Los pido solos en cuanto se sepa quién es tu rival (o pulsa Generar).";
+      else if (s.puede_consejo) texto = "Pulsa Generar para pedirlos.";
+      cuerpo.push(h("p", { class: "vacio-simple", text: texto }));
+    }
+    cont.replaceChildren(cab, ...cuerpo);
+  }
+
+  function pintarSelEquipo(cont, titulo, lista, baneos, lado) {
+    const s = S.seleccion;
+    const enemigo = lado === "enemigo";
+    const filas = lista.map((c) => {
+      if (!c.nombre) {
+        return h("li", { class: "sel-fila" + (c.yo ? " yo" : "") },
+          h("span", { class: "avatar avatar-vacio", style: "width:32px;height:32px" }),
+          h("span", { class: "pendiente", text: c.yo ? "Tú: todavía sin campeón" : "Eligiendo…" }),
+          h("span", { class: "sel-pos", text: nombreLinea(c.posicion) }));
+      }
+      let pos = nombreLinea(c.posicion);
+      if (pos && enemigo && c.prob != null && c.prob < 0.9) pos += ` · ${Math.round(c.prob * 100)} %`;
+      else if (pos && c.posicion_estimada) pos += " (estimada)";
+      return h("li", { class: "sel-fila" + (c.yo ? " yo" : "") + (c.fijado ? "" : " sin-fijar") },
+        avatar(c.id, c.nombre, 32),
+        h("span", { class: "sel-fila-nombre" }, h("span", { text: c.nombre }),
+          c.yo ? h("span", { class: "texto-2", text: " (tú)" }) : null,
+          !c.fijado ? h("span", { class: "texto-2", text: " · sin fijar" }) : null),
+        h("span", { class: "sel-pos", text: s.modo === "grieta" ? pos : "" }));
+    });
+    if (enemigo && !s.ciega) {
+      for (let i = 0; i < s.por_elegir; i++) {
+        filas.push(h("li", { class: "sel-fila" }, h("span", { class: "avatar avatar-vacio", style: "width:32px;height:32px" }),
+          h("span", { class: "pendiente", text: "Todavía no eligió" })));
+      }
+    }
+    const cuerpo = enemigo && s.ciega && !lista.length
+      ? h("p", { class: "vacio-simple", text: "En esta cola el equipo rival no se ve hasta la pantalla de carga." })
+      : h("ul", { class: "sel-equipo" }, ...filas);
+    const extra = enemigo && s.modo === "grieta" && lista.length ? h("span", { class: "extra texto-2", text: "líneas estimadas" }) : null;
+    poner(cont,
+      h("h3", { class: "tarjeta-titulo" }, h("span", { class: "punto " + lado }), titulo, extra),
+      cuerpo,
+      baneos.length ? h("div", { class: "sel-baneos" }, h("span", { text: "Baneos" }),
+        ...baneos.map((b) => h("span", { title: b.nombre }, avatar(b.id, b.nombre, 24)))) : null);
+  }
+
+  function pintarSelWin(cont) {
+    const s = S.seleccion, w = s.win;
+    const cab = h("div", { class: "sel-bloque-cab" },
+      h("div", null, h("h3", { text: "Win conditions" }),
+        h("p", { class: "texto-2 chico", text: w ? `Por ${w.autor}. Cuando empiece la partida siguen en la pestaña Win conditions.`
+          : "Cómo gana cada equipo según su composición, y qué te toca hacer a ti." })),
+      h("div", { class: "sel-acciones" },
+        w ? h("button", { class: "boton-texto", onclick: () => cambiarTab("win"), text: "Ver completas" }) : null,
+        h("button", { class: "boton" + (w ? "" : " primario"), disabled: !s.puede_win || s.win_cargando, onclick: generarWin,
+          text: s.win_cargando ? "Analizando…" : w ? "Actualizar" : "Generar" })));
+    const cuerpo = [];
+    if (s.win_error && !s.win_cargando) cuerpo.push(cajaError(s.win_error));
+    if (w) {
+      cuerpo.push(h("div", { class: s.win_cargando ? "recargando" : "" },
+        h("p", { class: "sel-resumen", text: w.resumen }),
+        h("div", { class: "sel-cols sel-cols-2" },
+          h("div", { class: "sel-bloque" }, h("h4", { text: "Tu plan" }), h("p", { text: w.tu_plan })),
+          h("div", { class: "sel-bloque peligro" }, h("h4", { text: "Amenazas para ti" }),
+            h("ul", null, w.amenazas.map((a) => h("li", null, h("span", { class: "fuerte", text: a.campeon + ": " }), a.por_que)))))));
+    } else if (s.win_cargando) {
+      cuerpo.push(cargando(esLocal() ? "Analizando las composiciones con la IA local… puede tardar hasta un minuto." : "Analizando las composiciones…"));
+    } else if (!s.win_error) {
+      cuerpo.push(h("p", { class: "vacio-simple", text: s.ciega
+        ? "En esta cola los rivales no se ven todavía: las win conditions se generan al empezar la partida."
+        : s.puede_win ? "Pulsa Generar para analizar las composiciones." : "Se pueden generar cuando estén los 10 campeones a la vista." }));
+    }
+    cont.replaceChildren(cab, ...cuerpo);
+  }
+
+  async function generarConsejoSel() {
+    S.seleccion = { ...S.seleccion, consejo_cargando: true, consejo_error: null };
+    renderPartida();
+    const r = await api().generar_consejo_seleccion();
+    if (!r.ok) {
+      S.seleccion = { ...S.seleccion, consejo_cargando: false, consejo_error: r.error };
+      renderPartida();
+    }
+  }
+
+  // ---------------------------------------------------------------- tu build (OP.GG)
+  // El orden de objetos más jugado en OP.GG para tu campeón en tu línea, ajustado al equipo enemigo. En la partida
+  // marca lo que ya tienes, el siguiente objeto y qué puedes comprar ya con tu oro.
+  function iconoObjeto(id, nombre, tam) {
+    const cont = h("span", { class: "icono-objeto", style: `width:${tam}px;height:${tam}px`, title: nombre || null });
+    if (S.ddv && id) {
+      const img = h("img", { src: `${DD}/cdn/${S.ddv}/img/item/${id}.png`, alt: "", draggable: "false" });
+      img.addEventListener("error", () => img.remove());
+      cont.append(img);
+    }
+    return cont;
+  }
+
+  function pintarBuild(cont, b, enSel) {
+    cont.hidden = !b;
+    if (!b) return;
+    const titulo = (extra) => h("h3", { class: "tarjeta-titulo" }, "Tu build",
+      extra ? h("span", { class: "extra texto-2 chico", text: extra }) : null);
+    if (b.estado === "cargando") return poner(cont, titulo(), cargando("Buscando la build más jugada en OP.GG…"));
+    if (b.estado === "apagado") {
+      return poner(cont, titulo(), h("p", { class: "vacio-simple", text: "La build sale de OP.GG, que está apagado en Ajustes → Parche." }));
+    }
+    if (b.estado === "error") return poner(cont, titulo(), cajaError(`No pude traer la build de OP.GG: ${b.texto}`));
+    const sig = enSel ? null : b.siguiente;
+    const fuente = `Lo más jugado en OP.GG · ${b.campeon}${b.aram ? " en ARAM" : b.linea ? ` en ${b.linea}` : ""}`;
+    const inicial = b.inicial.length && (enSel || b.empezando)
+      ? h("div", { class: "build-inicial" + (!enSel && b.empezando ? " ahora" : "") },
+        h("span", { class: "build-etiqueta", text: enSel ? "Para empezar" : "Compra para empezar" }),
+        b.inicial.map((o) => h("span", { class: "build-chip" + (o.hecho ? " hecho" : "") },
+          iconoObjeto(o.id, o.nombre, 22), o.cantidad > 1 ? `${o.nombre} ×${o.cantidad}` : o.nombre)))
+      : null;
+    const pasos = h("ol", { class: "build-pasos", "aria-label": "Orden de compra" }, b.pasos.map((p, k) => {
+      const estado = p.hecho ? "ya lo tienes" : k === sig ? "el siguiente" : "";
+      return h("li", { class: "build-paso" + (p.hecho && !enSel ? " hecho" : "") + (k === sig ? " siguiente" : ""),
+        title: [p.nombre, p.costo ? `${num(p.costo)} de oro` : null, estado || null].filter(Boolean).join(" · ") },
+        h("span", { class: "build-num", "aria-hidden": "true", text: p.hecho && !enSel ? "✓" : k + 1 }),
+        h("span", { class: "build-icono" }, iconoObjeto(p.id, p.nombre, 40)),
+        h("span", { class: "build-nombre", text: p.nombre }),
+        h("span", { class: "build-sub", text: k === sig ? "Siguiente" : p.con ? `Hiciste ${p.con}`
+          : p.tipo === "botas" ? "Botas" : p.costo ? `${num(p.costo)} de oro` : "" }),
+        p.alternativas.length
+          ? h("span", { class: "build-alt", title: `O también: ${p.alternativas.map((a) => a.nombre).join(" o ")}` },
+            h("span", { text: "o también" }), p.alternativas.map((a) => iconoObjeto(a.id, a.nombre, 22)))
+          : null,
+        estado ? h("span", { class: "solo-lector", text: `, ${estado}` }) : null);
+    }));
+    let ahora = null;
+    if (!enSel && !b.empezando) {
+      if (sig == null) {
+        ahora = h("p", { class: "build-ahora completa", text: "✓ Completaste tu build." });
+      } else {
+        const s = b.pasos[sig];
+        const falta = Math.max(0, (b.le_falta || 0) - b.oro);
+        const avance = b.le_falta ? Math.min(100, (100 * b.oro) / b.le_falta) : 0;
+        ahora = h("div", { class: "build-ahora" },
+          h("div", { class: "build-ahora-cab" },
+            h("span", null, "Siguiente: ", h("span", { class: "fuerte", text: s.nombre })),
+            h("span", { class: "texto-2", text: b.ahora_completo ? `ya te alcanza (${num(b.le_falta)} de oro)`
+              : `te faltan ${num(falta)} de oro · ${s.costo && b.le_falta < s.costo ? "con tus partes cuesta" : "cuesta"} ${num(b.le_falta)}` })),
+          h("div", { class: "build-medidor", role: "meter", "aria-label": `Oro para ${s.nombre}`, "aria-valuemin": 0,
+            "aria-valuemax": b.le_falta || 0, "aria-valuenow": Math.min(b.oro, b.le_falta || 0) },
+          h("span", { class: "build-medidor-relleno" + (b.ahora_completo ? " listo" : ""), style: `width:${avance}%` })),
+          b.ahora.length && !b.ahora_completo
+            ? h("div", { class: "build-ya" }, h("span", { class: "texto-2", text: "Con tu oro ya puedes comprar" }),
+              b.ahora.map((o) => h("span", { class: "build-chip" }, iconoObjeto(o.id, o.nombre, 22), `${o.nombre} · ${num(o.costo)}`)),
+              h("span", { class: "texto-2", text: `(partes de ${s.nombre})` }))
+            : !b.ahora.length && b.oro < (b.le_falta || 0)
+              ? h("p", { class: "texto-2 chico", text: "Todavía no te alcanza para ninguna de sus partes." }) : null);
+      }
+    }
+    const notas = [];
+    if (b.cambio_linea) notas.push(`Casi nadie juega ${b.campeon} en ${b.linea_tuya}: es su build de ${b.linea}.`);
+    if (b.pocas) notas.push("OP.GG tiene pocas partidas de esta build: tómala como una orientación.");
+    poner(cont, titulo(fuente), inicial, pasos, ahora,
+      b.cambios.length ? h("div", { class: "build-cambios" }, h("span", { class: "build-etiqueta", text: "Ajustada a este equipo" }),
+        h("ul", null, b.cambios.map((x) => h("li", { text: x })))) : null,
+      notas.length ? h("p", { class: "build-nota texto-2", text: notas.join(" ") }) : null);
+  }
+
+  // ---------------------------------------------------------------- pestaña Win conditions
+  // Durante la selección de campeones muestra las de la selección; después, las de la partida.
+  function fuenteWin() {
+    if (enSeleccion()) {
+      const s = S.seleccion;
+      return { w: s.win, cargando: s.win_cargando, error: s.win_error, puede: s.puede_win, seleccion: true, ciega: s.ciega,
+        enemigos: s.enemigos.map((e) => [e.nombre, e.id]) };
+    }
+    return { w: S.win, cargando: S.winCargando, error: S.winError, puede: !!S.partida, seleccion: false,
+      enemigos: S.partida ? S.partida.enemigos.map((e) => [e.campeon, e.icono]) : [] };
+  }
+
+  function renderWin() {
+    const f = fuenteWin();
+    renderSi("win", [f, S.ddv], () => pintarWin($("#tab-win"), f));
+  }
+
+  function pintarWin(panel, f) {
+    const w = f.w;
+    const cuando = w && (w.origen === "seleccion" ? "en la selección de campeones" : `al minuto ${w.minuto}`);
     const cabecera = h("div", { class: "seccion-cabecera" },
       h("div", null,
         h("h2", { text: "Win conditions" }),
-        h("p", { class: "texto-2", text: w ? `Análisis de las composiciones hecho por ${w.autor || "Claude"} al minuto ${w.minuto}.` : "Cómo gana cada equipo según su composición, y qué te toca hacer a ti." })),
-      h("button", { class: "boton primario", disabled: !S.partida || S.winCargando, onclick: generarWin,
-        text: S.winCargando ? "Analizando…" : w ? "Actualizar" : "Generar" }));
+        h("p", { class: "texto-2", text: w ? `Análisis de las composiciones hecho por ${w.autor || "Claude"} ${cuando}.` : "Cómo gana cada equipo según su composición, y qué te toca hacer a ti." })),
+      h("button", { class: "boton primario", disabled: !f.puede || f.cargando, onclick: generarWin,
+        text: f.cargando ? "Analizando…" : w ? "Actualizar" : "Generar" }));
     const cuerpo = [];
-    if (!S.partida) cuerpo.push(h("p", { class: "vacio-simple", text: "Necesitas una partida (en vivo o de prueba) para analizar las composiciones." }));
-    else if (S.winError && !S.winCargando) cuerpo.push(cajaError(S.winError));
-    if (S.winCargando && !w) cuerpo.push(cargando(esLocal()
+    if (!f.puede && !w && !f.cargando) {
+      cuerpo.push(h("p", { class: "vacio-simple", text: !f.seleccion ? "Necesitas una partida (en vivo o de prueba) para analizar las composiciones."
+        : f.ciega ? "Estás en la selección de campeones y en esta cola los rivales no se ven todavía: las win conditions se generan al empezar la partida."
+          : "Estás en la selección de campeones: se pueden generar cuando estén los 10 campeones a la vista." }));
+    } else if (f.error && !f.cargando) cuerpo.push(cajaError(f.error));
+    if (f.cargando && !w) cuerpo.push(cargando(esLocal()
       ? "Analizando las composiciones con la IA local… puede tardar hasta un minuto, sobre todo la primera vez."
       : "Analizando las composiciones… tarda unos segundos."));
-    if (w) cuerpo.push(contenidoWin(w, enemigos));
-    else if (S.partida && !S.winCargando && !S.winError) cuerpo.push(h("p", { class: "vacio-simple", text: "Pulsa Generar para analizar las composiciones de esta partida." }));
+    if (w) cuerpo.push(contenidoWin(w, f.enemigos, f.cargando));
+    else if (f.puede && !f.cargando && !f.error) cuerpo.push(h("p", { class: "vacio-simple", text: f.seleccion ? "Pulsa Generar para analizar las composiciones de la selección." : "Pulsa Generar para analizar las composiciones de esta partida." }));
     panel.replaceChildren(cabecera, ...cuerpo);
   }
 
-  function contenidoWin(w, enemigos) {
+  function contenidoWin(w, enemigos, recargando) {
     const icono = (nombre) => (enemigos.find(([c]) => norm(c) === norm(nombre)) || [])[1];
     const lista = (titulo, items, lado) => h("div", { class: "tarjeta" },
       h("h3", { class: "tarjeta-titulo" }, h("span", { class: "clave-linea " + lado }), titulo),
@@ -624,7 +1003,7 @@
       const [clase, texto] = f === "nosotros" ? ["aliado", "Favorece a tu equipo"] : f === "ellos" ? ["enemigo", "Favorece al enemigo"] : ["neutral", "Parejo"];
       return h("span", { class: "favorito" }, h("span", { class: "punto " + clase }), texto);
     };
-    return h("div", { class: "win" + (S.winCargando ? " recargando" : "") },
+    return h("div", { class: "win" + (recargando ? " recargando" : "") },
       h("p", { class: "win-resumen", text: w.resumen }),
       h("div", { class: "win-cols" },
         lista("Cómo gana tu equipo", w.como_ganamos, "aliado"),
@@ -1057,6 +1436,9 @@
   const LINEA_DE_POSICION = { TOP: "top", JUNGLE: "jungle", MIDDLE: "mid", BOTTOM: "adc", UTILITY: "support" };
   const TIERS = { 1: "OP", 2: "Fuerte", 3: "Bueno", 4: "Normal", 5: "Débil" };
   const pct = (x) => (x == null ? "—" : `${nf1.format(x * 100)} %`);
+  // Elección y baneo llegan redondeados al punto: «13 %» en vez de «13,0 %».
+  const pctMeta = (x) => (x == null ? "—" : Number.isInteger(Math.round(x * 1000) / 10) ? `${Math.round(x * 100)} %` : pct(x));
+  const ESCALA_VICTORIAS = 0.04;  // la barra de victorias llega al borde a 4 puntos del 50 % (los pocos más lejos, también)
   const SECCIONES_PROPIAS = new Set(["patch-champions", "patch-items", "patch-patch-highlights"]);
   const VISIBLES_POR_LINEA = 15;
 
@@ -1222,27 +1604,51 @@
       if (!error) tarjeta.append(h("p", { class: "vacio-simple", text: "Todavía no hay datos de OP.GG. Pulsa Actualizar." }));
       return seccion;
     }
-    const lista = (meta.lineas || {})[linea] || [];
+    // Del mejor tier al peor y, dentro de cada uno, por puesto: así cada tier es un grupo con su cabecera.
+    const lista = [...((meta.lineas || {})[linea] || [])]
+      .sort((a, b) => (a.tier || 9) - (b.tier || 9) || (a.puesto || 999) - (b.puesto || 999));
     const visibles = S.verTodaLinea ? lista : lista.slice(0, VISIBLES_POR_LINEA);
-    // Toda la fila se puede pulsar; el botón del nombre es para el teclado (su clic sube hasta la fila).
+    // Las barras de elección y baneo se comparan con el campeón más elegido o baneado de la línea (no solo de los visibles).
+    const maxEleccion = Math.max(0, ...lista.map((c) => c.eleccion || 0));
+    const maxBaneo = Math.max(0, ...lista.map((c) => c.baneo || 0));
+    const grupos = [];
+    for (const c of visibles) {
+      const g = grupos[grupos.length - 1];
+      if (g && g.tier === c.tier) g.lista.push(c);
+      else grupos.push({ tier: c.tier, lista: [c], total: lista.filter((x) => x.tier === c.tier).length });
+    }
+    const fila = (c) => h("tr", { class: "fila-abrible",
+      onclick: () => abrirDetalleParche({ tipo: "champion", id: c.icono, nombre: c.nombre }) },
+      h("td", { class: "num meta-puesto", title: `Puesto ${c.puesto} de ${lista.length} en esta línea`, text: c.puesto }),
+      // Toda la fila se puede pulsar; el botón del nombre es para el teclado (su clic sube hasta la fila).
+      h("td", null, h("button", { type: "button", class: "campeon-meta", "aria-haspopup": "dialog" },
+        avatar(c.icono, c.nombre, 32), h("span", { class: "campeon-meta-nombre", text: c.nombre }),
+        cambiados.has(c.icono) ? h("span", { class: "etiqueta-cambio", title: "Riot le hizo cambios en esta versión", text: "cambió" }) : null)),
+      h("td", null, barraVictorias(c)),
+      h("td", null, medidor(c.eleccion, maxEleccion, `Se elige en el ${pctMeta(c.eleccion)} de las partidas de esta línea`)),
+      h("td", null, medidor(c.baneo, maxBaneo, `Se banea en el ${pctMeta(c.baneo)} de las partidas`)),
+      h("td", { class: "num" }, cambioDePuesto(c)),
+      h("td", { class: "fila-chevron", "aria-hidden": "true", text: "›" }));
     tarjeta.append(h("table", { class: "tabla tabla-meta" },
+      h("colgroup", null, ["c-puesto", "c-campeon", "c-victorias", "c-eleccion", "c-baneo", "c-cambio", "c-chevron"]
+        .map((k) => h("col", { class: k }))),
       h("thead", null, h("tr", null,
-        h("th", { class: "num", text: "#" }), h("th", { text: "Campeón" }), h("th", { text: "Tier" }),
-        h("th", { class: "num", text: "Victorias" }), h("th", { class: "num", text: "Elección" }),
-        h("th", { class: "num", text: "Baneo" }), h("th", { class: "num", text: "Vs. parche anterior" }),
+        h("th", { class: "num", text: "#" }), h("th", { text: "Campeón" }),
+        h("th", { title: "La barra sale del centro (50 %): hacia la derecha y en azul si gana más de la mitad "
+          + "de sus partidas, hacia la izquierda y en rojo si gana menos.", text: "Victorias" }),
+        h("th", { title: "Qué parte de las partidas de esta línea lo eligen", text: "Elección" }),
+        h("th", { title: "Qué parte de las partidas lo banean", text: "Baneo" }),
+        h("th", { class: "num", title: "Su puesto en esta línea comparado con el del parche anterior", text: "Vs. anterior" }),
         h("th", null, h("span", { class: "solo-lector", text: "Detalle" })))),
-      h("tbody", null, visibles.map((c) => h("tr", { class: "fila-abrible",
-        onclick: () => abrirDetalleParche({ tipo: "champion", id: c.icono, nombre: c.nombre }) },
-        h("td", { class: "num texto-2", text: c.puesto }),
-        h("td", null, h("button", { type: "button", class: "campeon-meta", "aria-haspopup": "dialog" },
-          avatar(c.icono, c.nombre, 26), h("span", { class: "campeon-meta-nombre", text: c.nombre }),
-          cambiados.has(c.icono) ? h("span", { class: "etiqueta-cambio", title: "Tiene cambios en esta versión", text: "cambió" }) : null)),
-        h("td", null, h("span", { class: `tier tier-${c.tier}`, text: `${c.tier} · ${TIERS[c.tier] || "?"}` })),
-        h("td", { class: "num", text: pct(c.victorias) }),
-        h("td", { class: "num", text: pct(c.eleccion) }),
-        h("td", { class: "num", text: pct(c.baneo) }),
-        h("td", { class: "num" }, vsAnterior(c)),
-        h("td", { class: "fila-chevron", "aria-hidden": "true", text: "›" }))))));
+      grupos.map((g) => h("tbody", { class: `grupo-tier tier-color-${g.tier}` },
+        h("tr", { class: "fila-tier" }, h("th", { colspan: "7", scope: "rowgroup" },
+          h("span", { class: "tier-cab" },
+            h("span", { class: "tier-muestra", "aria-hidden": "true" }),
+            h("span", { class: "tier-nombre", text: TIERS[g.tier] || "Sin tier" }),
+            h("span", { class: "texto-2", text: g.tier ? `Tier ${g.tier}` : "" }),
+            h("span", { class: "contador", title: g.lista.length < g.total ? `Se ven ${g.lista.length} de ${g.total}` : null,
+              text: g.lista.length < g.total ? `${g.lista.length} de ${g.total}` : g.total })))),
+        g.lista.map(fila)))));
     if (lista.length > VISIBLES_POR_LINEA) {
       tarjeta.append(h("button", { type: "button", class: "boton-texto ver-todos",
         onclick: () => { S.verTodaLinea = !S.verTodaLinea; renderParche(); },
@@ -1250,9 +1656,44 @@
     }
     tarjeta.append(h("p", { class: "nota-meta texto-2" },
       `Datos de `, h("a", { href: "#", "data-enlace": "https://op.gg/lol/champions", text: "OP.GG" }),
-      ` (no son de Riot), ${fechaRelativa(meta.actualizado)}. Tier 1 = OP, 2 = fuerte, 3 = bueno, 4 = normal, 5 = débil. `
-      + "«Vs. parche anterior» compara su puesto en esta línea con el del parche anterior."));
+      ` (no son de Riot), ${fechaRelativa(meta.actualizado)}. `
+      + "Victorias: la barra sale del 50 %, en azul hacia la derecha si gana más de la mitad y en rojo hacia la izquierda si gana menos. "
+      + "Elección y baneo: la barra llena es el campeón más elegido o más baneado de la línea. "
+      + "«Vs. anterior»: cuántos puestos subió (▲) o bajó (▼) en esta línea desde el parche anterior."));
     return seccion;
+  }
+
+  // Barra divergente centrada en el 50 %: azul hacia la derecha (gana más de la mitad), rojo hacia la izquierda.
+  function barraVictorias(c) {
+    const v = c.victorias;
+    if (v == null) return h("span", { class: "texto-2", text: "—" });
+    const dif = v - 0.5;
+    const ancho = Math.min(Math.abs(dif) / ESCALA_VICTORIAS, 1) * 50;
+    const partidas = c.partidas ? ` en ${num(c.partidas)} partidas` : "";
+    return h("span", { class: "medida", title: `Gana el ${pct(v)} de sus partidas${partidas}` },
+      h("span", { class: "medida-num", text: pct(v) }),
+      h("span", { class: "barra-div", "aria-hidden": "true" },
+        h("span", { class: "barra-div-relleno " + (dif >= 0 ? "arriba" : "abajo"), style: `width:${ancho}%` })));
+  }
+
+  function medidor(v, max, titulo) {
+    if (v == null) return h("span", { class: "texto-2", text: "—" });
+    const ancho = max ? Math.max((v / max) * 100, v > 0 ? 3 : 0) : 0;
+    return h("span", { class: "medida", title: titulo },
+      h("span", { class: "medida-num", text: pctMeta(v) }),
+      h("span", { class: "medidor", "aria-hidden": "true" }, h("span", { class: "medidor-relleno", style: `width:${ancho}%` })));
+  }
+
+  // ▲ +3 si subió, ▼ −2 si bajó, «—» si quedó igual y «nuevo» si el parche anterior no estaba en esta línea.
+  function cambioDePuesto(c) {
+    if (!c.puesto_anterior) return h("span", { class: "etiqueta-nuevo", title: "No estaba en esta línea el parche anterior", text: "nuevo" });
+    const dif = c.puesto_anterior - c.puesto;
+    if (!dif) return h("span", { class: "texto-2", title: `Mismo puesto que en el parche anterior (${c.puesto}.º)`, text: "—" });
+    return h("span", { class: "delta", title: `${dif > 0 ? "Subió" : "Bajó"} ${Math.abs(dif)} ${sufijoPuestos(dif)}: `
+      + `antes era el ${c.puesto_anterior}.º y ahora el ${c.puesto}.º` },
+      h("span", { class: "flecha " + (dif > 0 ? "bueno" : "malo"), "aria-hidden": "true", text: dif > 0 ? "▲" : "▼" }),
+      h("span", { text: `${dif > 0 ? "+" : "−"}${Math.abs(dif)}` }),
+      h("span", { class: "solo-lector", text: ` ${sufijoPuestos(dif)}` }));
   }
 
   // "Atributo: antes ⇒ después" con el valor nuevo resaltado.
@@ -1645,14 +2086,18 @@
   const salirDemo = () => api().salir_demo();
 
   async function generarWin() {
-    S.winError = null;
-    S.winCargando = true;
+    // En la selección de campeones, Python las pide para la selección (y avisa con el evento "seleccion").
+    const sel = enSeleccion();
+    if (sel) S.seleccion = { ...S.seleccion, win_cargando: true, win_error: null };
+    else { S.winError = null; S.winCargando = true; }
     renderWin();
+    if (sel) renderPartida();
     const r = await api().generar_win_conditions();
     if (!r.ok) {
-      S.winCargando = false;
-      S.winError = r.error;
+      if (sel) S.seleccion = { ...S.seleccion, win_cargando: false, win_error: r.error };
+      else { S.winCargando = false; S.winError = r.error; }
       renderWin();
+      if (sel) renderPartida();
     }
   }
 
@@ -1859,12 +2304,14 @@
       coach_auto: $("#aj-coach").checked,
       intervalo: Number($("#aj-intervalo").value),
       voz: $("#aj-voz").checked,
+      voz_build: $("#aj-voz-build").checked,
       voz_id: $("#aj-voz-id").value || S.ajustes.voz_id,
       voz_velocidad: Number($("#aj-voz-velocidad").value) || 1,
       voz_largo: $("#aj-voz-largo").value,
       win_auto: $("#aj-win").checked,
       meta_cs: Number($("#aj-meta").value) || 7,
       perfil_cliente: $("#aj-perfil").checked,
+      seleccion: $("#aj-seleccion").checked,
       parche_opgg: $("#aj-parche-opgg").checked,
       parche_tarea: $("#aj-parche-tarea").checked,
     };
@@ -1885,6 +2332,9 @@
       ? `Automático · cada ${seg >= 120 && seg % 60 === 0 ? `${seg / 60} min` : `${seg} s`}`
       : "Solo cuando le preguntas";
     $("#fila-intervalo").classList.toggle("apagada", !coach);
+    // La ayuda en la selección lee el cliente de LoL: sin la lectura del perfil no funciona.
+    $("#fila-seleccion").classList.toggle("apagada", !$("#aj-perfil").checked);
+    $("#seleccion-aviso").hidden = $("#aj-perfil").checked;
 
     const voz = textoOpcion($("#aj-voz-id")).replace(/ \(.*\)$/, "") || "Voz";
     const velocidad = $("#aj-voz-velocidad").value === "1" ? "" : ` · ${textoOpcion($("#aj-voz-velocidad"))}`;
@@ -1924,11 +2374,13 @@
     if (![...intervalo.options].some((o) => Number(o.value) === a.intervalo)) intervalo.append(h("option", { value: a.intervalo, text: `Cada ${a.intervalo} segundos` }));
     intervalo.value = String(a.intervalo);
     $("#aj-voz").checked = a.voz;
+    $("#aj-voz-build").checked = a.voz_build !== false;
     llenarVoces(a.voz_id);
     $("#aj-voz-velocidad").value = String(a.voz_velocidad);
     $("#aj-voz-largo").value = a.voz_largo || "media";
     if (!S.probandoVoz) mensajeVoz("");
     $("#aj-win").checked = a.win_auto;
+    $("#aj-seleccion").checked = a.seleccion;
     $("#aj-meta").value = a.meta_cs;
     $("#key-input").value = "";
     $("#key-mensaje").textContent = "";
@@ -2143,6 +2595,21 @@
       S.estado = d.estado;
       renderEstado();
       renderPartida();
+      renderWin();
+    },
+    seleccion(d) {
+      const antes = enSeleccion();
+      S.seleccion = d;
+      S.seleccionFin = d.activa && d.restante != null ? Date.now() + d.restante * 1000 : null;
+      const ahora = enSeleccion();
+      if (ahora && !antes) {
+        // Empezó una selección: se muestra sola (salvo que estés en Ajustes) y el chat habla de la partida que viene.
+        agregarDivisor(`Selección de campeones · ${d.cola}`);
+        if (!$("#dlg-ajustes").open && S.tab !== "win") cambiarTab("partida");
+      }
+      renderEstado();
+      renderPartida();
+      renderWin();
     },
     partida_nueva(d) {
       S.consejos = [];
@@ -2387,7 +2854,9 @@
       parche: ini.parche,
       estado: ini.motor.estado, partida: ini.motor.partida, consejos: ini.motor.consejos,
       win: ini.motor.win, coachPausado: ini.motor.coach_pausado, winCargando: ini.motor.generando_win,
+      seleccion: ini.seleccion || { activa: false },
     });
+    if (S.seleccion.activa && S.seleccion.restante != null) S.seleccionFin = Date.now() + S.seleccion.restante * 1000;
     sincronizarInterruptores();
     renderIA();
     bienvenida();
@@ -2399,6 +2868,7 @@
     renderParche();
   }
 
+  setInterval(actualizarReloj, 500);  // el reloj del turno en la selección de campeones
   window.addEventListener("pywebviewready", iniciar);
   if (window.pywebview && window.pywebview.api && window.pywebview.api.estado_inicial) iniciar();
 })();

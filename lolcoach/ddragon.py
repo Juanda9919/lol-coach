@@ -1,5 +1,5 @@
-"""Datos estáticos de Data Dragon: íconos de campeones, precio de objetos, clases de campeón y
-qué objetos de la tienda le sirven a cada uno.
+"""Datos estáticos de Data Dragon: íconos de campeones, precio de objetos, clases de campeón,
+qué objetos de la tienda le sirven a cada uno y qué hace cada habilidad de un campeón.
 
 Se descargan una vez por parche y quedan en caché en datos/ddragon. Si no hay internet,
 se usa la última versión guardada; si tampoco hay, la app funciona sin íconos ni precios.
@@ -36,6 +36,27 @@ def _clave(texto):
     return re.sub(r"[^a-z0-9]", "", (texto or "").lower())
 
 
+def _texto_plano(html):
+    """Texto de Data Dragon sin etiquetas: '<br>' a espacio, fuera '<...>' y los íconos '%i:OnHit%'."""
+    texto = re.sub(r"<br\s*/?>", " ", html or "")
+    texto = re.sub(r"<[^>]+>|%i:[^%]*%", "", texto)
+    texto = re.sub(r"\(\s*\)", "", texto)  # lo que queda de '(%i:OnHit%)'
+    return re.sub(r"\s+", " ", texto).strip()
+
+
+def _frases(texto, cuantas=1, maximo=200):
+    """Las primeras frases de un texto, sin pasar de maximo caracteres (si una sola ya pasa, se corta)."""
+    partes = re.split(r"(?<=[.!?])\s+", texto)
+    salida = ""
+    for frase in partes[:cuantas]:
+        if salida and len(salida) + 1 + len(frase) > maximo:
+            break
+        salida = f"{salida} {frase}".strip()
+    if len(salida) > maximo:
+        salida = salida[:maximo].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return salida
+
+
 def _estadisticas(descripcion):
     """'<stats><attention>25</attention> de Daño de Ataque<br>...</stats>' -> ['+25 de daño de ataque', ...]."""
     m = re.search(r"<stats>(.*?)</stats>", descripcion or "", re.S)
@@ -56,6 +77,8 @@ class DataDragon:
         self._por_numero = {}  # número de campeón (el "key" de Data Dragon) -> info del campeón
         self._hechizos = {}    # número de hechizo de invocador -> {"id": "SummonerFlash", "nombre": "Destello"}
         self._runas = {}       # número de runa o de rama -> {"icono": "perk-images/...png", "nombre"}
+        self._kits = {}        # id de campeón -> sus habilidades (ver kit) o None si no se pudo descargar
+        self._bloqueo_kits = threading.Lock()
         self.listo = threading.Event()
 
     # -- carga -------------------------------------------------------------
@@ -92,9 +115,9 @@ class DataDragon:
         with urllib.request.urlopen(req, timeout=15) as r:
             return json.load(r)
 
-    def _datos(self, version, nombre, idioma="en_US"):
+    def _datos(self, version, nombre, idioma="en_US", archivo=None):
         sufijo = nombre if idioma == "en_US" else f"{idioma}_{nombre}"
-        archivo = self._carpeta / f"{version}_{sufijo}.json"
+        archivo = self._carpeta / (archivo or f"{version}_{sufijo}.json")
         if archivo.exists():
             try:
                 return json.loads(archivo.read_text(encoding="utf-8"))
@@ -130,7 +153,8 @@ class DataDragon:
         nombres_es = {c.get("id"): c.get("name") for c in (campeones_es or {}).get("data", {}).values()}
         for c in campeones.get("data", {}).values():
             info = {"id": c.get("id"), "nombre": c.get("name"), "nombre_es": nombres_es.get(c.get("id")) or c.get("name"),
-                    "etiquetas": c.get("tags", []), "info": c.get("info", {})}
+                    "etiquetas": c.get("tags", []), "info": c.get("info", {}),
+                    "alcance": (c.get("stats") or {}).get("attackrange")}
             campeones_[_clave(c.get("id"))] = info
             campeones_[_clave(c.get("name"))] = info
             campeones_.setdefault(_clave(info["nombre_es"]), info)  # "Bardo", "Maestro Yi"
@@ -223,6 +247,11 @@ class DataDragon:
             return None
         return "mágico" if info["info"].get("magic", 0) > info["info"].get("attack", 0) else "físico"
 
+    def alcance(self, nombre):
+        """Alcance de los ataques básicos (125 a 650; hasta 250, cuerpo a cuerpo), o None si no se conoce."""
+        info = self._campeones.get(_clave(nombre))
+        return info.get("alcance") if info else None
+
     def es_tanque(self, nombre):
         """Si su clase principal es tanque (aguanta más de lo que pega)."""
         etiquetas = self.etiquetas(nombre)
@@ -241,6 +270,64 @@ class DataDragon:
             return self._runas.get(int(numero))
         except (TypeError, ValueError):
             return None
+
+    def kit(self, nombre):
+        """Las habilidades de un campeón, de Data Dragon en español (lo mismo que se lee en el juego):
+        {"nombre", "pasiva": (nombre, texto), "habilidades": [("Q", nombre, texto), ...], "contra": [consejos
+        de Riot para jugar contra él]}, o None. Sin enfriamientos: la app no sigue los tiempos de nadie.
+        La primera vez descarga el archivo del campeón (unos 20 KB) y lo deja en caché para todo el parche."""
+        info = self._campeones.get(_clave(nombre))
+        if not info or not self.version:
+            return None
+        cid = info["id"]
+        if cid in self._kits:
+            return self._kits[cid]
+        with self._bloqueo_kits:  # dos hilos pidiendo el mismo campeón: una sola descarga
+            if cid in self._kits:
+                return self._kits[cid]
+            datos = self._datos(self.version, f"champion/{cid}", IDIOMA_NOMBRES,
+                                archivo=f"{self.version}_{IDIOMA_NOMBRES}_campeon_{cid}.json")
+            self._kits[cid] = kit = self._leer_kit(cid, datos)
+        return kit
+
+    @staticmethod
+    def _leer_kit(cid, datos):
+        c = ((datos or {}).get("data") or {}).get(cid)
+        if not c or len(c.get("spells") or []) != 4:
+            return None
+        pasiva = c.get("passive") or {}
+        return {
+            "nombre": c.get("name") or cid,
+            "pasiva": (pasiva.get("name", "?"), _texto_plano(pasiva.get("description"))),
+            "habilidades": [(letra, h.get("name", "?"), _texto_plano(h.get("description")))
+                            for letra, h in zip("QWER", c["spells"])],
+            "contra": [_texto_plano(t) for t in c.get("enemytips") or [] if t],
+        }
+
+    def precargar_kits(self, nombres):
+        """Descarga en segundo plano las habilidades que todavía no estén, para no esperar al pedir un consejo."""
+        faltan = [n for n in nombres if n and (self._campeones.get(_clave(n)) or {}).get("id") not in self._kits]
+        if faltan:
+            threading.Thread(target=lambda: [self.kit(n) for n in faltan], daemon=True, name="kits").start()
+
+    def describir_kit(self, nombre, cuales="PQWER", frases_r=2):
+        """El kit en texto corto para la IA: 'pasiva Ilusión de Camaleón: ...; Q Estallido Floral: ...'."""
+        kit = self.kit(nombre)
+        if not kit:
+            return None
+        partes = []
+        if "P" in cuales:
+            partes.append(f"pasiva {kit['pasiva'][0]}: {_frases(kit['pasiva'][1], 1, 170).rstrip('.')}")
+        for letra, nombre_h, texto in kit["habilidades"]:
+            if letra in cuales:
+                # La definitiva, con dos frases: suele ser lo que más importa saber del rival.
+                partes.append(f"{letra} {nombre_h}: {_frases(texto, frases_r if letra == 'R' else 1, 200).rstrip('.')}")
+        return "; ".join(partes) + "."
+
+    def consejo_contra(self, nombre):
+        """Los consejos de Riot para jugar contra ese campeón (de Data Dragon), hasta 200 caracteres, o None."""
+        kit = self.kit(nombre)
+        return _frases(" ".join(kit["contra"]), 2, 200) if kit and kit["contra"] else None
 
     def es_de_soporte(self, item_id):
         """Si es el objeto de soporte (el que da oro: Atlas Mundial y sus mejoras)."""
@@ -278,6 +365,61 @@ class DataDragon:
             return "botas"
         return None
 
+    def _objeto(self, item_id):
+        try:
+            return self._objetos.get(int(item_id))
+        except (TypeError, ValueError):
+            return None
+
+    def etiquetas_objeto(self, item_id):
+        """Las etiquetas de Data Dragon de un objeto ('Armor', 'SpellBlock', 'Boots'...)."""
+        o = self._objeto(item_id)
+        return set(o["etiquetas"]) if o else set()
+
+    def es_botas_mejoradas(self, item_id):
+        """Si son botas mejoradas (cualquiera menos las Botas básicas de 300)."""
+        o = self._objeto(item_id)
+        return bool(o) and "Boots" in o["etiquetas"] and int(item_id) != BOTAS_BASICAS
+
+    def para_comprar(self, item_id, llevo, oro):
+        """Qué comprar ya para avanzar hacia un objeto: (compras, le_falta).
+
+        llevo: Counter de ids que tienes (cada componente cuenta una vez). le_falta: lo que cuesta terminarlo con
+        lo que ya llevas. compras: [(id, costo)]; si te alcanza, el objeto entero. Si no, las partes que puedes
+        pagar, de la más cara a la más barata (y si una parte no alcanza, una parte de esa parte).
+        """
+        o = self._objeto(item_id)
+        if not o:
+            return [], None
+        item_id = int(item_id)
+        pagado, _ = self._receta(item_id, Counter(llevo))
+        le_falta = o["total"] - pagado
+        if le_falta <= oro:
+            return [(item_id, le_falta)], le_falta
+        disponibles, compras, restante = Counter(llevo), [], oro
+
+        def recorrer(i):
+            nonlocal restante
+            faltan = []
+            for comp in self._objetos[i]["desde"]:
+                if disponibles[comp] > 0:
+                    disponibles[comp] -= 1
+                elif comp in self._objetos:
+                    faltan.append(comp)
+            # Primero la parte más cara que se pueda pagar: el mayor avance con el oro que hay.
+            costos = {c: self._objetos[c]["total"] - self._receta(c, Counter(disponibles))[0] for c in faltan}
+            for comp in sorted(faltan, key=lambda c: -costos[c]):
+                costo = self._objetos[comp]["total"] - self._receta(comp, Counter(disponibles))[0]
+                if costo <= restante:
+                    self._receta(comp, disponibles)  # gasta lo que ya llevas de esa parte
+                    compras.append((comp, costo))
+                    restante -= costo
+                else:
+                    recorrer(comp)
+
+        recorrer(item_id)
+        return compras, le_falta
+
     def compras(self, oro, mis_objetos, dano, clases, usa_mana=False, defensa=None, mapa=11, maximo=4):
         """Objetos de la tienda que el jugador puede pagar ya y que le sirven a su campeón.
 
@@ -290,9 +432,14 @@ class DataDragon:
         objetos = self._objetos
         if not objetos or not dano:
             return []
+        tanque = bool(clases) and list(clases)[0] == "Tank"  # la primera etiqueta es la clase principal
         clases = set(clases)
         ofensivas = FISICO if dano == "físico" else MAGICO
         contrarias = MAGICO if dano == "físico" else FISICO
+        if tanque:
+            # Un tanque (Leona, Malphite...) compra vida y resistencias, no daño: con el daño físico de sus
+            # números a Leona le salían Fauces de Malmortius, Rompecascos o El Llamado del Verdugo.
+            ofensivas, contrarias = set(), FISICO | MAGICO
         if dano == "físico" and "Marksman" not in clases:
             ofensivas = ofensivas - {"AttackSpeed", "CriticalStrike"}  # crítico y velocidad: de tiradores
         if dano == "físico" and not clases & {"Assassin", "Marksman"}:

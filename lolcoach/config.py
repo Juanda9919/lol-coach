@@ -39,13 +39,15 @@ DEFECTO = {
     "voz_id": "es_MX-claude-high",  # una voz de Piper (VOCES_PIPER en voz.py) o "windows"
     "voz_velocidad": 1.0,
     "voz_largo": "media",       # qué se lee de cada consejo: "corta", "media" o "completa" (LARGOS_VOZ)
+    "voz_build": True,          # la voz también avisa qué comprar según tu build (al empezar, al completar un objeto...)
     "meta_cs": 7.0,
     "win_auto": True,
     "perfil_cliente": True,     # leer tu perfil (rango, maestría, historial) del cliente de LoL abierto
+    "seleccion": True,          # ayuda en la selección de campeones (necesita perfil_cliente: también lee el cliente)
     "reporte": True,            # crear un reporte detallado al terminar cada partida
     "reporte_correo": False,    # y enviarlo por correo (necesita "correo" y su contraseña de aplicación)
     "correo": "",               # tu dirección: el reporte sale de tu cuenta hacia ti mismo
-    "parche_opgg": True,        # pestaña Parche: campeones fuertes por línea, de OP.GG (no es de Riot)
+    "parche_opgg": True,        # datos de OP.GG (no son de Riot): campeones fuertes por línea y tu build
     "parche_tarea": True,       # tarea programada de Windows que actualiza el parche cada día
 }
 
@@ -96,8 +98,8 @@ class Ajustes:
                     limpio[clave] = valor.strip()[:300]
                 elif clave == "correo" and isinstance(valor, str) and len(valor) <= 200:
                     limpio[clave] = valor.strip()  # se valida al guardar la contraseña (correo.normalizar)
-                elif clave in ("coach_auto", "voz", "win_auto", "perfil_cliente", "reporte", "reporte_correo",
-                               "parche_opgg", "parche_tarea"):
+                elif clave in ("coach_auto", "voz", "voz_build", "win_auto", "perfil_cliente", "seleccion", "reporte",
+                               "reporte_correo", "parche_opgg", "parche_tarea"):
                     limpio[clave] = bool(valor)
                 elif clave == "intervalo":
                     limpio[clave] = min(600, max(30, int(valor)))

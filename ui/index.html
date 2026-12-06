@@ -177,13 +177,26 @@
 
         <!-- Coach -->
         <section class="aj-panel" id="aj-panel-coach" role="tabpanel" aria-labelledby="aj-tab-coach" hidden
-                 data-desc="Cuándo te aconseja durante la partida y en qué quieres mejorar.">
+                 data-desc="Cuándo te aconseja antes y durante la partida, y en qué quieres mejorar.">
           <div class="aj-tarjeta aj-bloque">
             <label class="aj-fila-texto" for="aj-nota">
               <span class="aj-fila-titulo">Qué quieres mejorar</span>
               <span class="aj-fila-desc">La IA lo tiene en cuenta en todos los consejos y en el chat.</span>
             </label>
             <textarea id="aj-nota" rows="2" maxlength="300" placeholder="Ej.: soy top, quiero mejorar mi farmeo"></textarea>
+          </div>
+
+          <h4 class="aj-seccion-titulo">Antes de la partida</h4>
+          <div class="aj-tarjeta">
+            <label class="aj-fila aj-fila-interruptor" id="fila-seleccion">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Ayuda en la selección de campeones</span>
+                <span class="aj-fila-desc">Mientras eliges: tus números con tu campeón, tu rival de línea probable y, con la IA,
+                  consejos para ese enfrentamiento y las win conditions. Solo lee campeones, nunca nombres, y no guarda nada.
+                  <span id="seleccion-aviso">Necesita «Leer mi perfil del cliente de LoL» (pestaña Perfil y reportes).</span></span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-seleccion"><span class="interruptor-pista"></span></span>
+            </label>
           </div>
 
           <h4 class="aj-seccion-titulo">Durante la partida</h4>
@@ -209,8 +222,9 @@
             </div>
             <label class="aj-fila aj-fila-interruptor">
               <span class="aj-fila-texto">
-                <span class="aj-fila-titulo">Win conditions al empezar</span>
-                <span class="aj-fila-desc">Las genera solas al empezar cada partida, en la pestaña Win conditions.</span>
+                <span class="aj-fila-titulo">Win conditions automáticas</span>
+                <span class="aj-fila-desc">Las genera solas en la selección de campeones (con los 10 a la vista) o al empezar
+                  cada partida, en la pestaña Win conditions.</span>
               </span>
               <span class="interruptor"><input type="checkbox" role="switch" id="aj-win"><span class="interruptor-pista"></span></span>
             </label>
@@ -234,6 +248,15 @@
                 <span class="aj-fila-desc">Si llega un consejo nuevo mientras lee, termina la oración y pasa al nuevo. También se cambia en la barra de arriba.</span>
               </span>
               <span class="interruptor"><input type="checkbox" role="switch" id="aj-voz"><span class="interruptor-pista"></span></span>
+            </label>
+            <label class="aj-fila aj-fila-interruptor">
+              <span class="aj-fila-texto">
+                <span class="aj-fila-titulo">Decir qué comprar según tu build</span>
+                <span class="aj-fila-desc">Con la voz encendida, avisos cortos: qué comprar al empezar, cuál es el siguiente objeto cuando completas uno,
+                  cuándo ya te alcanza el oro y qué comprar al morir. No cortan un consejo que se esté leyendo. La build
+                  sale de OP.GG (Ajustes → Parche).</span>
+              </span>
+              <span class="interruptor"><input type="checkbox" role="switch" id="aj-voz-build"><span class="interruptor-pista"></span></span>
             </label>
           </div>
 
@@ -339,9 +362,10 @@
           <div class="aj-tarjeta">
             <label class="aj-fila aj-fila-interruptor">
               <span class="aj-fila-texto">
-                <span class="aj-fila-titulo">Campeones fuertes en cada línea</span>
-                <span class="aj-fila-desc">Riot no publica qué campeones están fuertes, así que esa lista viene de OP.GG. No
-                  se le manda nada tuyo y no toca el juego ni tu cuenta.</span>
+                <span class="aj-fila-titulo">Datos de OP.GG: campeones fuertes y tu build</span>
+                <span class="aj-fila-desc">Riot no publica qué campeones están fuertes ni builds, así que vienen de OP.GG: la
+                  lista de cada línea (pestaña Parche) y el orden de objetos de tu campeón (en la partida y en la selección).
+                  Solo se le manda el campeón y la línea, nada tuyo, y no toca el juego ni tu cuenta.</span>
               </span>
               <span class="interruptor"><input type="checkbox" role="switch" id="aj-parche-opgg"><span class="interruptor-pista"></span></span>
             </label>

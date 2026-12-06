@@ -52,6 +52,9 @@ class IA:
     def win(self, esfuerzo, texto_composiciones, nota):
         return self._consultar("Win conditions", esfuerzo, self._backend.win_conditions, texto_composiciones, nota)
 
+    def enfrentamiento(self, esfuerzo, hechos):
+        return self._consultar("Consejos de la selección", esfuerzo, self._backend.enfrentamiento, hechos)
+
     def reporte(self, esfuerzo, hechos):
         return self._consultar("Reporte", esfuerzo, self._backend.reporte, hechos)
 

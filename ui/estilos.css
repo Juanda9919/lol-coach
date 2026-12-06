@@ -264,6 +264,97 @@ select option { background: var(--superficie); }
 .favorito { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--texto-2); }
 .recargando { opacity: 0.45; transition: opacity 0.2s; }
 
+/* ---------- selección de campeones (pestaña Partida) ---------- */
+.estado.seleccion { color: var(--texto); }
+.estado.seleccion .estado-punto { background: var(--acento); box-shadow: 0 0 0 3px rgba(51, 140, 237, 0.25); }
+.sel-cab {
+  display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-radius: var(--radio);
+  background: linear-gradient(90deg, rgba(51, 140, 237, 0.16), rgba(51, 140, 237, 0.03));
+  border: 1px solid rgba(51, 140, 237, 0.35);
+}
+.sel-cab-texto { flex: 1; min-width: 0; }
+.sel-cab h2 { margin: 0 0 2px; }
+.sel-reloj { display: grid; justify-items: end; gap: 2px; flex: none; }
+.sel-fase { font-size: 12px; color: var(--texto-2); white-space: nowrap; }
+.sel-segundos { font-size: 26px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.chip-estado { display: inline-block; font-size: 12px; font-weight: 500; padding: 1px 9px; border-radius: 999px; background: var(--superficie-3); color: var(--texto-2); white-space: nowrap; }
+.chip-estado.fijado { background: rgba(10, 172, 35, 0.16); color: var(--bueno-texto); }
+.sel-campeon { display: flex; align-items: center; gap: 14px; }
+.sel-campeon-texto { min-width: 0; }
+.sel-nombre { font-size: 18px; font-weight: 650; line-height: 1.25; }
+.sel-sub { font-size: 13px; color: var(--texto-2); margin-top: 2px; }
+.partida-grid.sel .tiles.sel-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 14px; }
+.sel-tiles .tile-valor { font-size: 19px; }
+.tier-grande { font-size: 14px; padding: 2px 10px; vertical-align: 3px; }
+.sel-datos { margin: 12px 0 0; padding-left: 18px; font-size: 13px; }
+.sel-datos li { margin: 5px 0; }
+.sel-datos .tier { margin-right: 2px; }
+.sel-ayuda { margin-top: 12px; font-size: 12px; color: var(--texto-2); }
+.sel-ayuda-arriba { margin-bottom: 10px; font-size: 13px; color: var(--texto-2); }
+.partida-grid.sel #sel-yo.span-2 .tiles.sel-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sel-bloque-cab { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+.sel-bloque-cab h3 { font-size: 15px; }
+.sel-bloque-cab .texto-2 { margin-top: 2px; }
+.sel-bloque-cab > .boton, .sel-acciones { margin-left: auto; flex: none; }
+.sel-acciones { display: flex; align-items: center; gap: 8px; }
+.sel-resumen { font-size: 14.5px; margin-bottom: 12px; }
+.sel-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.sel-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.sel-bloque { padding: 10px 14px 12px; border-radius: 8px; background: var(--superficie-2); border-top: 2px solid var(--aliado); font-size: 13px; }
+.sel-bloque.peligro { border-top-color: var(--aviso); }
+.sel-bloque h4 { margin: 0 0 6px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-2); }
+.sel-bloque ul { margin: 0; padding-left: 18px; }
+.sel-bloque li { margin: 4px 0; }
+.sel-equipo { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sel-fila { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 8px; font-size: 13px; }
+.sel-fila.yo { background: rgba(51, 140, 237, 0.08); box-shadow: inset 3px 0 0 var(--aliado); }
+.sel-fila.sin-fijar .avatar { opacity: 0.55; }
+.sel-fila-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-pos { margin-left: auto; padding-left: 8px; color: var(--texto-2); font-size: 12px; white-space: nowrap; }
+.sel-fila .pendiente { color: var(--texto-2); font-style: italic; }
+.avatar-vacio { background: transparent; border: 1px dashed var(--eje); }
+.sel-baneos { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--borde); font-size: 12px; color: var(--texto-2); }
+.sel-baneos > span:first-child { margin-right: 4px; }
+.sel-baneos .avatar img { filter: grayscale(1) brightness(0.65); }
+.sel-nota { font-size: 12px; color: var(--texto-2); margin: 0; }
+@media (max-width: 1250px) {
+  .sel-cols { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ---------- Tu build (OP.GG): en la partida y en la selección ---------- */
+.icono-objeto { display: inline-block; flex: none; border-radius: 6px; overflow: hidden; background: var(--superficie-3); vertical-align: middle; }
+.icono-objeto img { display: block; width: 100%; height: 100%; }
+.build-etiqueta { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--texto-2); }
+.build-inicial { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-bottom: 12px; }
+.build-inicial.ahora { padding: 8px 10px; border-radius: 8px; background: rgba(51, 140, 237, 0.08); box-shadow: inset 3px 0 0 var(--acento); }
+.build-chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px 2px 2px; border-radius: 7px; background: var(--superficie-2); font-size: 12.5px; white-space: nowrap; }
+.build-chip.hecho { opacity: 0.55; }
+.build-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.build-paso { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; border-radius: 8px; background: var(--superficie-2); text-align: center; min-width: 0; }
+.build-num { position: absolute; top: 6px; left: 7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: var(--superficie-3); color: var(--texto-2); font-size: 11px; font-weight: 700; line-height: 18px; }
+.build-icono { position: relative; display: inline-flex; }
+.build-nombre { font-size: 12.5px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.build-sub { font-size: 11.5px; color: var(--texto-2); font-variant-numeric: tabular-nums; }
+.build-alt { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--texto-2); }
+.build-alt > span:first-child { margin-right: 2px; }
+.build-paso.hecho .build-icono, .build-paso.hecho .build-nombre { opacity: 0.5; }
+.build-paso.hecho .build-num { background: rgba(10, 172, 35, 0.2); color: var(--bueno-texto); }
+.build-paso.siguiente { background: rgba(51, 140, 237, 0.1); box-shadow: inset 0 0 0 2px var(--acento); }
+.build-paso.siguiente .build-num { background: var(--boton); color: #fff; }
+.build-paso.siguiente .build-sub { color: var(--texto); font-weight: 600; }
+.build-ahora { margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: var(--superficie-2); font-size: 13px; }
+.build-ahora.completa { color: var(--bueno-texto); font-weight: 600; }
+.build-ahora-cab { display: flex; align-items: baseline; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; }
+.build-medidor { height: 6px; margin: 8px 0 2px; border-radius: 3px; background: var(--superficie-3); overflow: hidden; }
+.build-medidor-relleno { display: block; height: 100%; border-radius: 0 3px 3px 0; background: var(--acento); }
+.build-medidor-relleno.listo { background: var(--bueno); }
+.build-ya { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; font-size: 12.5px; }
+.build-ya .build-chip { background: var(--superficie-3); }
+.build-cambios { margin-top: 12px; font-size: 12.5px; }
+.build-cambios ul { margin: 4px 0 0; padding-left: 18px; }
+.build-cambios li { margin: 2px 0; }
+.build-nota { margin-top: 8px; font-size: 12px; }
+
 /* ---------- pestaña Historial ---------- */
 .historial-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
 .perfil-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-bottom: 12px; }
@@ -425,14 +516,66 @@ select option { background: var(--superficie); }
 .segmentado button { background: none; border: 0; border-radius: 6px; padding: 5px 12px; color: var(--texto-2); cursor: pointer; font-weight: 550; }
 .segmentado button:hover { color: var(--texto); }
 .segmentado button[aria-pressed="true"] { background: var(--superficie-3); color: var(--texto); }
-.tabla-meta td { padding-top: 4px; padding-bottom: 4px; }
-.tabla-meta tbody tr { cursor: pointer; }
-.tabla-meta tbody tr:hover td { background: var(--superficie-2); }
-.tabla-meta tbody tr:hover .campeon-meta-nombre { color: var(--acento); }
-.campeon-meta { display: flex; align-items: center; gap: 8px; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.fila-chevron { width: 24px; color: var(--texto-2); font-size: 18px; line-height: 1; text-align: center; }
+/* Un grupo por tier, con cabecera; la franja de la izquierda repite el color del tier en cada fila.
+   Escala de un solo azul, más clara cuanto mejor el tier (validada sobre --superficie con la skill de dataviz). */
+.parche-meta { container-type: inline-size; }
+.tier-color-1 { --tier-color: #9dc8f7; }
+.tier-color-2 { --tier-color: #6aabf1; }
+.tier-color-3 { --tier-color: #338ced; }
+.tier-color-4 { --tier-color: #2370cd; }
+.tier-color-5 { --tier-color: #1757ac; }
+.tabla-meta { table-layout: fixed; font-size: 13px; }
+.tabla-meta .c-puesto { width: 44px; }
+.tabla-meta .c-victorias { width: 176px; }
+.tabla-meta .c-eleccion, .tabla-meta .c-baneo { width: 136px; }
+.tabla-meta .c-cambio { width: 104px; }
+.tabla-meta .c-chevron { width: 32px; }
+.tabla-meta thead th { white-space: nowrap; padding-bottom: 8px; }
+.tabla-meta td { padding-top: 6px; padding-bottom: 6px; font-variant-numeric: tabular-nums; }
+.tabla-meta tbody tr.fila-abrible { cursor: pointer; }
+.tabla-meta tbody tr.fila-abrible:hover td { background: var(--superficie-2); }
+.tabla-meta tbody tr.fila-abrible:hover .campeon-meta-nombre { color: var(--acento); }
+.fila-tier th { padding: 16px 6px 6px; border-bottom: 1px solid var(--borde); font-weight: 500; }
+.grupo-tier:first-of-type .fila-tier th { padding-top: 6px; }
+.tier-cab { display: inline-flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.tier-muestra { width: 12px; height: 12px; border-radius: 3px; background: var(--tier-color, var(--superficie-3)); }
+.tier-nombre { font-weight: 650; color: var(--texto); font-size: 13.5px; }
+.meta-puesto { color: var(--texto-2); box-shadow: inset 3px 0 0 var(--tier-color, transparent); }
+.campeon-meta { display: flex; align-items: center; gap: 10px; min-width: 0; max-width: 100%; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.campeon-meta .avatar { border-radius: 7px; }
+.campeon-meta-nombre { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fila-chevron { color: var(--texto-2); font-size: 18px; line-height: 1; text-align: center; }
 .tabla-meta tbody tr:hover .fila-chevron { color: var(--texto); }
-.etiqueta-cambio { font-size: 11px; padding: 0 6px; border-radius: 999px; border: 1px solid rgba(51, 140, 237, 0.5); color: var(--texto); }
+.etiqueta-cambio { flex: none; font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; background: rgba(51, 140, 237, 0.14); border: 1px solid rgba(51, 140, 237, 0.4); color: var(--texto); }
+.etiqueta-nuevo { font-size: 11px; line-height: 16px; padding: 0 7px; border-radius: 999px; background: var(--superficie-3); color: var(--texto); }
+
+/* Barras de la tabla: primero el número (en el color del texto) y a su derecha la barra, que solo lo dibuja. */
+.medida { display: flex; align-items: center; gap: 10px; }
+.medida-num { flex: none; min-width: 46px; text-align: right; font-variant-numeric: tabular-nums; }
+/* Victorias: sale del 50 % (marca gris del centro); azul hacia la derecha si gana más, rojo hacia la izquierda si gana menos. */
+.barra-div { position: relative; flex: 1 1 auto; max-width: 104px; height: 8px; border-radius: 4px; background: var(--superficie-3); }
+.barra-div::after { content: ""; position: absolute; left: calc(50% - 1px); top: -3px; width: 2px; height: 14px; border-radius: 1px; background: #5d6270; }
+.barra-div-relleno { position: absolute; top: 0; height: 100%; }
+.barra-div-relleno.arriba { left: 50%; background: var(--aliado); border-radius: 0 4px 4px 0; }
+.barra-div-relleno.abajo { right: 50%; background: var(--enemigo); border-radius: 4px 0 0 4px; }
+/* Elección y baneo: medidor gris (es una cantidad, no algo bueno o malo), lleno = el máximo de la línea. */
+.medidor { flex: 1 1 auto; max-width: 64px; height: 6px; border-radius: 3px; background: var(--superficie-3); overflow: hidden; }
+.medidor-relleno { display: block; height: 100%; border-radius: 0 3px 3px 0; background: #7d8494; }
+/* Tarjeta angosta (la ventana al mínimo): columnas más justas y barras más cortas; muy angosta, solo los números. */
+@container (max-width: 760px) {
+  .tabla-meta .c-puesto { width: 38px; }
+  .tabla-meta .c-victorias { width: 128px; }
+  .tabla-meta .c-eleccion, .tabla-meta .c-baneo { width: 96px; }
+  .tabla-meta .c-cambio { width: 84px; }
+  .tabla-meta .c-chevron { width: 24px; }
+  .medida { gap: 8px; }
+  .medida-num { min-width: 42px; }
+}
+@container (max-width: 560px) {
+  .tabla-meta .barra-div, .tabla-meta .medidor { display: none; }
+  .tabla-meta .c-victorias, .tabla-meta .c-eleccion, .tabla-meta .c-baneo { width: 64px; }
+}
+
 /* Tier: el texto dice el nivel; el color solo lo refuerza. */
 .tier { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; background: var(--superficie-3); color: var(--texto-2); white-space: nowrap; }
 .tier-1 { background: var(--boton); color: #fff; }

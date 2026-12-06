@@ -4,8 +4,9 @@ con salida estructurada. Los prompts y el esquema están en prompts.py.
 
 import json
 
-from .prompts import (ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach,
-                      contenido_win, system_coach, validar_reporte, validar_win)
+from .prompts import (ESQUEMA_ENFRENTAMIENTO, ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_ENFRENTAMIENTO,
+                      SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach, contenido_win, system_coach,
+                      validar_enfrentamiento, validar_reporte, validar_win)
 
 try:
     import anthropic
@@ -163,6 +164,27 @@ def win_conditions(cliente, modelo, esfuerzo, texto_composiciones, nota):
     except ValueError as e:
         raise ErrorIA("El análisis no llegó en el formato esperado; prueba de nuevo.") from e
     return validar_win(datos), _uso(resp)
+
+
+def enfrentamiento(cliente, modelo, esfuerzo, hechos):
+    """Consejos para tu línea en la selección de campeones, validados contra ESQUEMA_ENFRENTAMIENTO. Devuelve (dict, uso)."""
+    try:
+        resp = cliente.beta.messages.create(
+            system=SYSTEM_ENFRENTAMIENTO,
+            messages=[{"role": "user", "content": hechos}],
+            **_parametros(modelo, esfuerzo, format={"type": "json_schema", "schema": ESQUEMA_ENFRENTAMIENTO}),
+        )
+    except _errores_sdk() as e:
+        raise _traducir(e, modelo) from e
+    if resp.stop_reason == "refusal":
+        raise ErrorIA("Claude declinó responder esta consulta.")
+    if resp.stop_reason == "max_tokens":
+        raise ErrorIA("Los consejos quedaron cortados; prueba de nuevo.")
+    try:
+        datos = json.loads(_texto(resp))
+    except ValueError as e:
+        raise ErrorIA("Los consejos no llegaron en el formato esperado; prueba de nuevo.") from e
+    return validar_enfrentamiento(datos), _uso(resp)
 
 
 def reporte(cliente, modelo, esfuerzo, hechos):
