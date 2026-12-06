@@ -15,7 +15,8 @@ from .bitacora import Bitacora, datos_finales
 from .build import NOMBRE_LINEA as LINEA_BUILD, armar_plan, con_cantidad, progreso as progreso_build
 from .claude import AYUDA_CREDENCIALES
 from .juego import leer_partida_en_vivo
-from .prompts import ErrorIA, ajustar_compra, frase_hablada, separar_voz
+from .prompts import (ErrorIA, ajustar_compra, corregir_habilidades, corregir_juega_a, frase_hablada,
+                      separar_voz)
 from .registro import RegistroPartida, agregar_historial, leer_historial
 from .reporte import nuevo_id
 from .voz import hablar
@@ -301,6 +302,23 @@ class Motor:
         threading.Thread(target=self._consultar, args=(ia, resumen, est, motivo, self._id_partida),
                          daemon=True, name="coach").start()
 
+    def _corregir(self, texto, est):
+        """La letra de las habilidades ("su W, Espiral Enredadiza" es la E) y "juega a <enemigo>", con los datos de
+        Data Dragon de los 10 campeones. Lo que cambia queda en el log."""
+        camp = est.get("campeones") or {}
+        aliados, enemigos = camp.get("aliados") or [], camp.get("enemigos") or []
+        try:
+            habilidades = self._dd.habilidades([camp.get("yo")] + [i for _, i in aliados + enemigos])
+        except Exception:
+            log.exception("No pude leer las habilidades para revisar el consejo")
+            habilidades = []
+        corregido = corregir_juega_a(corregir_habilidades(texto, habilidades),
+                                     [n for n, _ in enemigos], [n for n, _ in aliados])
+        for antes, despues in zip(texto.splitlines(), corregido.splitlines()):
+            if antes != despues:
+                log.info("Consejo del minuto %s corregido: «%s» → «%s»", est["minuto"], antes, despues)
+        return corregido
+
     def _consultar(self, ia, resumen, est, motivo, id_partida):
         yo = (self.ultimo or {}).get("yo") or {}
         aram = bool(est.get("aram"))
@@ -327,6 +345,7 @@ class Motor:
         # La compra se corrige con lo que calculó la app: el modelo pequeño a veces dice que no hay nada que
         # comprar con oro de sobra, o "junta oro" con el inventario lleno.
         texto = ajustar_compra(texto, est.get("compra"))
+        texto = self._corregir(texto, est)
         previo = self._coach.get("anterior")
         sin_voz, _ = separar_voz(texto)
         consejo = {"id": uuid.uuid4().hex[:12], "minuto": est["minuto"], "motivo": motivo, "texto": sin_voz}

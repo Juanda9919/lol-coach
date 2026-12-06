@@ -44,7 +44,9 @@ muestra en una ventana:
   español) qué hacen tus habilidades y las de los rivales que más te importan, con el consejo de
   Riot para jugar contra ellos. Así dice, por ejemplo, «tu E, Espada del Cénit» o «Neeko puede
   tomar la apariencia de un aliado con su pasiva», en lugar de inventar combos. Nunca recibe ni
-  sigue tiempos de recarga.
+  sigue tiempos de recarga. Si aun así se equivoca de letra (por ejemplo, «su W, Espiral
+  Enredadiza», que es la E de Neeko), la app la corrige con los datos de Riot antes de mostrar el
+  consejo y leerlo en voz alta. También cambia «juega a Neeko» por «juega contra Neeko».
 - **Compras de tu build.** Con la build de OP.GG encendida, lo que el coach te dice que compres es
   el siguiente objeto de esa build o, si no te alcanza, una parte de él, y te dice para qué objeto
   es. Así no te sugiere objetos que no son para tu campeón ni para tu rol. Sin la build, a un tanque
@@ -111,6 +113,10 @@ Qué esperar:
   Ollama usa la tarjeta mediante Vulkan; si va lento (todo en el procesador), prueba el modelo 2B
   o sube el intervalo de los consejos a 2 minutos.
 - **Qwen 3.5 9B** razona mejor pero ocupa unos 7 GB: úsalo para revisar partidas, no mientras juegas.
+- **Tiempo**: con el modelo 4B y una RX 5700 XT, cada consejo tarda unos 8 a 9 segundos. Después de
+  cada consejo, la app le deja preparado a Ollama lo que no cambia de uno a otro (las instrucciones,
+  tu nota, tu perfil y las habilidades), así el siguiente solo lee lo nuevo. Por eso el primer
+  consejo de cada partida tarda unos 3 segundos más.
 - La primera respuesta tarda más porque Ollama carga el modelo en memoria; después lo mantiene
   cargado 20 minutos.
 
@@ -388,6 +394,8 @@ líneas y cada línea nueva en cuanto se escribe. Ciérralo cuando quieras; la a
 - Cuándo empieza y termina cada selección de campeones (la cola, sin nombres).
 - Cada consulta a la IA (consejos en partida y en la selección, chat, win conditions y reporte): el motivo, el modelo, cuánto tardó,
   los tokens y **la respuesta completa**, o el error si falló.
+- Lo que la app corrigió en un consejo (la letra de una habilidad o «juega a»), con el antes y el
+  después, y cuándo dejó preparado lo que no cambia para los próximos consejos.
 - Tus preguntas en el chat.
 - El reporte del final paso a paso, y si se envió por correo.
 - La voz: qué frase leyó y con qué voz.

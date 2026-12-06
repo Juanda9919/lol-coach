@@ -23,7 +23,7 @@ import time
 from . import riot
 from .analisis import Contexto, nombre_interno, texto_definitivas, texto_habilidades
 from .build import armar_plan, publico as build_publico
-from .prompts import ErrorIA
+from .prompts import ErrorIA, corregir_habilidades, corregir_juega_a
 
 log = logging.getLogger(__name__)
 
@@ -310,6 +310,21 @@ def clave_partida(data, dd):
         return dd.id_campeon(interno) or interno
 
     return tuple(sorted(ident(p) for p in [c.yo] + c.aliados)), tuple(sorted(ident(p) for p in c.enemigos))
+
+
+def _corregir(datos, habilidades, enemigos):
+    """Los consejos del enfrentamiento con la letra de cada habilidad corregida ("su W, Espiral Enredadiza" es la
+    E) y sin "juega a <enemigo>" (ver prompts.corregir_habilidades)."""
+    def corregir(texto):
+        return corregir_juega_a(corregir_habilidades(texto, habilidades), enemigos)
+
+    corregidos = {"resumen": corregir(datos["resumen"]), "primeros_niveles": corregir(datos["primeros_niveles"]),
+                  "como_ganarle": [corregir(x) for x in datos["como_ganarle"]],
+                  "cuidado_con": [corregir(x) for x in datos["cuidado_con"]]}
+    for clave, valor in corregidos.items():
+        if valor != datos[clave]:
+            log.info("Selección de campeones: corregí la letra de una habilidad o «juega a» en %s", clave)
+    return {**datos, **corregidos}
 
 
 # ---------------------------------------------------------------------------
@@ -683,9 +698,12 @@ class AyudaSeleccion:
                     raise ErrorIA("Para esto con Claude necesito tu API key de Anthropic. Configúrala en Ajustes, "
                                   "o cambia a la IA local (gratis).")
                 if tipo == "consejo":
-                    seccion = texto_habilidades(extra.get("_kits") or [], self._dd)
+                    kits = extra.get("_kits") or []
+                    seccion = texto_habilidades(kits, self._dd)
                     datos, _ = ia.enfrentamiento(self._ajustes["esfuerzo_chat"],
                                                  "\n".join([texto, ""] + seccion) if seccion else texto)
+                    datos = _corregir(datos, self._dd.habilidades([cid for _, cid, _ in kits]),
+                                      [rotulo.split(" (")[0] for rotulo, _, enemigo in kits if enemigo])
                 else:
                     seccion = texto_definitivas(extra.get("_definitivas") or [], self._dd)
                     datos, _ = ia.win(self._ajustes["esfuerzo_chat"], "\n".join([texto] + seccion),

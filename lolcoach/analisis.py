@@ -14,6 +14,7 @@ import re
 from datetime import datetime
 
 from .build import NOMBRE_LINEA as LINEA_BUILD, con_cantidad, progreso as progreso_build
+from .prompts import INICIO_ESTADO
 
 log = logging.getLogger(__name__)
 CONTRARIO = {"ORDER": "CHAOS", "CHAOS": "ORDER"}
@@ -655,7 +656,8 @@ def texto_definitivas(enemigos, dd):
 def resumir(data, dd=None, plan=None):
     """Convierte allgamedata en un texto corto y extrae el estado que dispara consultas.
 
-    Con dd (Data Dragon) el texto empieza con las CLAVES ya calculadas: rival, diferencias, daño enemigo
+    Con dd (Data Dragon) el texto empieza con las HABILIDADES del jugador y de los enemigos que más le importan, y
+    el estado de la partida (desde INICIO_ESTADO) trae las CLAVES ya calculadas: rival, diferencias, daño enemigo
     y qué puede comprar (siguiendo su build de OP.GG si hay plan).
     """
     c = Contexto(data)
@@ -665,21 +667,20 @@ def resumir(data, dd=None, plan=None):
         return sum(p.get("scores", {}).get("kills", 0) for p in equipo)
 
     aram = es_aram(c)
-    l = []
-    l.append(f"Minuto de juego {mmss(c.segundos)} | modo {nombre_modo_de(c)}"
-             + (" (ARAM: un solo carril en el Abismo de los Lamentos, peleas de 5 contra 5)" if aram else ""))
-    l.append(f"Marcador de kills: mi equipo {kills(c.aliados) + (kills([yo]) if yo else 0)} - enemigos {kills(c.enemigos)}")
-
     info = {}
     lista = claves(data, dd, salida=info, plan=plan)
+    # Las HABILIDADES primero: casi no cambian en toda la partida, y el modelo local retoma el pedido anterior
+    # desde lo que no cambió (ver prompts.contenido_coach). Lo que cambia empieza en INICIO_ESTADO.
+    l = texto_habilidades(info.get("kits", []), dd)
+    if l:
+        l.append("")
+    l.append(f"{INICIO_ESTADO} {mmss(c.segundos)} | modo {nombre_modo_de(c)}"
+             + (" (ARAM: un solo carril en el Abismo de los Lamentos, peleas de 5 contra 5)" if aram else ""))
+    l.append(f"Marcador de kills: mi equipo {kills(c.aliados) + (kills([yo]) if yo else 0)} - enemigos {kills(c.enemigos)}")
     if lista:
         l.append("")
         l.append("CLAVES (calculadas por la app a partir de los datos; son correctas, úsalas tal cual):")
         l.extend(lista)
-    seccion = texto_habilidades(info.get("kits", []), dd)
-    if seccion:
-        l.append("")
-        l.extend(seccion)
     l.append("")
     if lista:
         l.append("DETALLE:")
@@ -722,6 +723,11 @@ def resumir(data, dd=None, plan=None):
         "terminada": c.fin.get("Result", "terminada") if c.fin else None,
         "aram": aram,
         "compra": info.get("compra"),  # None si no se sabe (sin los datos de la tienda)
+        # Para corregir la respuesta (prompts.corregir_habilidades y corregir_juega_a): los nombres de los
+        # campeones y su id de Data Dragon.
+        "campeones": {"yo": nombre_interno(yo) if yo else None,
+                      "aliados": [(p.get("championName"), nombre_interno(p)) for p in c.aliados],
+                      "enemigos": [(p.get("championName"), nombre_interno(p)) for p in c.enemigos]},
     }
     return "\n".join(l), estado
 
@@ -872,7 +878,7 @@ def composiciones(data, dd=None):
             l.append(f"La partida ya empezó (minuto {mmss(c.segundos)}). Estado actual, calculado por la app:")
             l.extend(lista)
         else:
-            l.append("La partida ya empezó; este es su estado actual:")
+            l.append("La partida ya empezó.")
             l.append(resumir(data, dd)[0])
     return "\n".join(l)
 

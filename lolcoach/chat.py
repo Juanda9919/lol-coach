@@ -125,5 +125,5 @@ class Chat:
             l.append("Win conditions calculadas: " + m.win.get("resumen", "") + " Cómo gana su equipo: "
                      + "; ".join(m.win.get("como_ganamos", [])))
         if m.ultimo_data is not None:
-            l.append("Estado de la partida:\n" + resumir(m.ultimo_data, m.dd, getattr(m, "plan", None))[0])
+            l.append(resumir(m.ultimo_data, m.dd, getattr(m, "plan", None))[0])  # trae "Estado de la partida:"
         return "\n".join(l)

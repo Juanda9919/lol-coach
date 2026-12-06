@@ -16,8 +16,9 @@ SYSTEM_COACH = f"""Eres un coach de League of Legends que acompaña en vivo a un
 
 Reglas:
 - Basa todo en el resumen. Si un dato no está, no lo inventes.
-- El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, su rival directo, su zona en la fase de líneas, quién va por delante, la amenaza principal y por qué, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
-- Después viene HABILIDADES: qué hace cada habilidad del jugador y de los enemigos que más le importan, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí (por ejemplo, "tu E, Espada del Cénit"); no inventes habilidades ni efectos.
+- El resumen empieza con HABILIDADES: qué hace cada habilidad del jugador y de los enemigos que más le importan, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí (por ejemplo, "tu E, Espada del Cénit"); no inventes habilidades ni efectos.
+- Después viene el estado de la partida, con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, su rival directo, su zona en la fase de líneas, quién va por delante, la amenaza principal y por qué, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- El jugador siempre juega con su campeón: nunca escribas "juega a" un campeón. Para un enemigo, di "pelea contra X", "presiona a X" o "cuídate de X".
 - Da opciones con su porqué y deja la decisión al jugador; no des una única orden. Las opciones A y B son jugadas (qué hacer en el mapa); la compra va solo en COMPRA.
 - Cada porqué y cada riesgo tienen que ser concretos: una habilidad de HABILIDADES, un objeto terminado o una diferencia de nivel, oro o kills de CLAVES. Nada de "tiene ventaja" sin decir cuál.
 - {REGLAS_RIOT}
@@ -52,8 +53,9 @@ Cómo es ARAM:
 
 Reglas:
 - Basa todo en el resumen. Si un dato no está, no lo inventes.
-- El resumen empieza con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, cuántos están vivos en cada equipo, quién va por delante, el enemigo mejor equipado, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
-- Después viene HABILIDADES: qué hace cada habilidad del jugador y de la mayor amenaza, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí; no inventes habilidades ni efectos. Cada porqué, con una habilidad, un objeto o un número del resumen.
+- El resumen empieza con HABILIDADES: qué hace cada habilidad del jugador y de la mayor amenaza, según Riot. Si nombras una habilidad, usa su letra y su nombre tal como aparecen ahí; no inventes habilidades ni efectos. Cada porqué, con una habilidad, un objeto o un número del resumen.
+- Después viene el estado de la partida, con CLAVES: datos que la app ya calculó (qué campeón juega el jugador y si está vivo, cuántos están vivos en cada equipo, quién va por delante, el enemigo mejor equipado, el daño del equipo enemigo y qué objetos puede pagar). Son correctos: úsalos y no los contradigas. El jugador es el de "Eres ..."; los demás campeones son aliados o enemigos.
+- El jugador siempre juega con su campeón: nunca escribas "juega a" un campeón. Para un enemigo, di "pelea contra X", "apunta a X" o "cuídate de X".
 - Da opciones con su porqué y deja la decisión al jugador; no des una única orden. Las opciones A y B son jugadas de pelea: si conviene pelear ya o esperar, a quién apuntar, dónde pararse según su campeón, cuándo retroceder o empujar la torre. La compra va solo en COMPRA.
 - {REGLAS_RIOT}
 - Piensa en los próximos 30 a 60 segundos de pelea en equipo.
@@ -224,16 +226,90 @@ class ErrorIA(Exception):
         self.tipo = tipo
 
 
+# Así empieza siempre el estado de la partida en el resumen (analisis.resumir). Lo que va antes en el mensaje del
+# consejo (tu nota, tu perfil y las HABILIDADES) casi no cambia en toda la partida; lo de después cambia cada vez.
+INICIO_ESTADO = "Estado de la partida:\nMinuto de juego"
+
+
 def contenido_coach(resumen, motivo, nota, consejo_anterior, perfil=None):
-    partes = [f"Motivo de la consulta: {motivo}."]
+    """El mensaje del consejo automático: primero lo que casi no cambia (tu nota, tu perfil y las HABILIDADES, que
+    el resumen trae al principio) y después lo que cambia en cada consejo (el estado, el consejo anterior y el
+    motivo). Así el modelo local retoma el pedido desde lo fijo en lugar de leerlo entero (ver local.py)."""
+    partes = []
     if nota:
         partes.append(f"Lo que el jugador quiere trabajar: {nota}")
     if perfil:
         partes.append(perfil)
+    partes.append(resumen)
     if consejo_anterior:
         partes.append(f"Tu consejo anterior:\n{consejo_anterior}")
-    partes.append("Estado de la partida:\n" + resumen)
+    partes.append(f"Motivo de la consulta: {motivo}.")
     return "\n\n".join(partes)
+
+
+def parte_fija(contenido):
+    """El comienzo del mensaje del consejo que se repite de un consejo al siguiente (hasta "Minuto de juego"), o
+    None si el mensaje no tiene esa forma."""
+    i = contenido.find(INICIO_ESTADO)
+    return contenido[:i + len(INICIO_ESTADO)] if i > 0 else None
+
+
+# La letra de una habilidad pegada a su nombre: "su W, Espiral Enredadiza", "la E de Neeko «Espiral Enredadiza»",
+# "tu pasiva, Luz Solar". Entre la letra y el nombre caben "de Neeko", una coma, dos puntos, un paréntesis o comillas.
+_LETRA = r"(?<![\w-])(?P<letra>[QWER]|[Pp]asiva|[Dd]efinitiva)(?=[\s,:(«\"“—–-])"
+_ENTRE = r"(?:\s+de\s+[A-ZÁÉÍÓÚÑ][\w'’.]*(?:\s+[A-ZÁÉÍÓÚÑ][\w'’.]*)?)?\s*[,:(«\"“—–-]?\s*[«\"“]?\s*"
+
+
+def _letra_corregida(buena, escrita):
+    """Lo que va en lugar de la letra escrita: la buena, "pasiva" para la pasiva; "pasiva" o "definitiva" escritas
+    se quedan si son correctas."""
+    palabra = escrita.lower()
+    if buena == "P":
+        return escrita if palabra == "pasiva" else ("Pasiva" if escrita[0].isupper() and len(escrita) > 1 else "pasiva")
+    if buena == "R" and palabra == "definitiva":
+        return escrita
+    return buena
+
+
+def corregir_habilidades(texto, habilidades):
+    """Corrige la letra que la IA le pone a una habilidad: "su W, Espiral Enredadiza" -> "su E, Espiral Enredadiza".
+
+    Un modelo pequeño copia bien el nombre de HABILIDADES, pero a veces se equivoca de letra. habilidades: [(letra,
+    nombre)] de los campeones de la partida ("P" para la pasiva, de Data Dragon). Solo se toca la letra pegada al
+    nombre (antes, o entre paréntesis después). Un nombre que dos campeones tienen con distinta letra no se toca."""
+    letras = {}
+    for letra, nombre in habilidades:
+        if nombre and len(nombre) >= 4:
+            letras.setdefault(nombre.casefold(), (nombre, set()))[1].add(letra)
+    cambios, ocupado = {}, []
+    for clave, (nombre, posibles) in sorted(letras.items(), key=lambda x: -len(x[0])):
+        if len(posibles) != 1:
+            continue
+        buena = next(iter(posibles))
+        el_nombre = "(?P<nombre>(?i:" + re.escape(nombre) + r"))(?!\w)"
+        for patron in (_LETRA + _ENTRE + el_nombre,
+                       el_nombre + r"\s*\(\s*(?:(?:su|tu|la)\s+)?(?P<letra>[QWER])\s*\)"):
+            for m in re.finditer(patron, texto):
+                # "Golpe" dentro de "Golpe Aplastante": manda el nombre más largo.
+                if any(m.start("nombre") < f and i < m.end("nombre") and c != clave for i, f, c in ocupado):
+                    continue
+                ocupado.append((m.start("nombre"), m.end("nombre"), clave))
+                nueva = _letra_corregida(buena, m["letra"])
+                if nueva != m["letra"]:
+                    cambios[(m.start("letra"), m.end("letra"))] = nueva
+    for (inicio, fin), nueva in sorted(cambios.items(), reverse=True):
+        texto = texto[:inicio] + nueva + texto[fin:]
+    return texto
+
+
+def corregir_juega_a(texto, enemigos=(), aliados=()):
+    """"Juega a Neeko" (un modelo pequeño lo escribe por "pelea contra Neeko") -> "Juega contra Neeko"; con un
+    aliado, "Juega con Varus". enemigos y aliados: los nombres de los campeones."""
+    for nombres, palabra in ((enemigos, "contra"), (aliados, "con")):
+        for nombre in sorted({n for n in nombres if n}, key=len, reverse=True):
+            texto = re.sub(r"(?<!\w)([Jj]uega|[Jj]ugar)\s+a\s+(" + re.escape(nombre) + r")(?!\w)",
+                           lambda m, p=palabra: f"{m[1]} {p} {m[2]}", texto)
+    return texto
 
 
 def contenido_win(texto_composiciones, nota):

@@ -324,6 +324,21 @@ class DataDragon:
                 partes.append(f"{letra} {nombre_h}: {_frases(texto, frases_r if letra == 'R' else 1, 200).rstrip('.')}")
         return "; ".join(partes) + "."
 
+    def habilidades(self, nombres):
+        """[(letra, nombre)] de las habilidades de esos campeones ("P" para la pasiva), para corregir la letra que
+        escribe la IA (prompts.corregir_habilidades). Las de dos formas ("Búmeran / Pedrada") van también por
+        separado. Si falta alguno, lo descarga."""
+        lista = []
+        for n in nombres:
+            kit = self.kit(n) if n else None
+            if not kit:
+                continue
+            for letra, nombre in [("P", kit["pasiva"][0])] + [(l, h) for l, h, _ in kit["habilidades"]]:
+                lista.append((letra, nombre))
+                if " / " in nombre:
+                    lista.extend((letra, parte.strip()) for parte in nombre.split(" / "))
+        return lista
+
     def consejo_contra(self, nombre):
         """Los consejos de Riot para jugar contra ese campeón (de Data Dragon), hasta 200 caracteres, o None."""
         kit = self.kit(nombre)

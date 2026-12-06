@@ -5,14 +5,19 @@ Usa la API HTTP de Ollama en http://127.0.0.1:11434 con la librería estándar (
 """
 
 import json
+import logging
 import re
 import socket
+import threading
+import time
 import urllib.error
 import urllib.request
 
 from .prompts import (ESQUEMA_ENFRENTAMIENTO, ESQUEMA_REPORTE, ESQUEMA_WIN, SYSTEM_CHAT, SYSTEM_ENFRENTAMIENTO,
-                      SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach, contenido_win, system_coach,
+                      SYSTEM_REPORTE, SYSTEM_WIN, ErrorIA, contenido_coach, contenido_win, parte_fija, system_coach,
                       validar_enfrentamiento, validar_reporte, validar_win)
+
+log = logging.getLogger("lolcoach.ia")
 
 URL_POR_DEFECTO = "http://127.0.0.1:11434"
 MODELO_LOCAL_POR_DEFECTO = "qwen3.5:4b"
@@ -40,6 +45,17 @@ RECORDATORIO_CHAT = ("(Recuerda: en español, como máximo 120 palabras, con los
 AYUDA_OLLAMA = ("No encuentro Ollama en tu PC. Instálalo gratis desde ollama.com/download "
                 "(o ábrelo si ya lo tienes) y vuelve a intentar.")
 
+# Preparar el próximo consejo. Qwen 3.5 es un modelo híbrido: Ollama (llama.cpp por dentro) no puede retomar un pedido
+# desde cualquier punto, solo desde los que guarda al leer cada pedido (4 tokens antes del final y 1.024 antes). El
+# consejo empieza con lo que casi no cambia (instrucciones, tu nota, tu perfil y las HABILIDADES: unos 1.600 tokens),
+# pero esos puntos caían en la parte que cambia y cada consejo se leía entero (unos 3.300 tokens, de 7 a 8 s). Por
+# eso, después de cada consejo se le manda a Ollama solo lo fijo, armado igual que él arma el chat de Qwen 3.5, sin
+# pedir respuesta: queda un punto guardado al final de lo fijo y el consejo siguiente solo lee lo que cambia. Si lo
+# fijo no cambió, Ollama retoma desde ese punto y preparar tarda una décima de segundo.
+RENDERER_PREPARABLE = "qwen3.5"
+PREPARAR_LENTO_SEG = 1.5   # con lo fijo igual, más que esto quiere decir que Ollama no retomó nada
+PREPARAR_FALLOS = 3        # tantas veces así seguidas y se deja de preparar (Ollama arma el texto de otra forma)
+
 
 def ayuda_modelo(modelo):
     return (f"Falta descargar el modelo {modelo}. En Ajustes pulsa «Descargar», "
@@ -52,6 +68,10 @@ class ClienteOllama:
         self._capacidades = {}
         # Sin proxies: es una conexión a la propia PC.
         self._abridor = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        # La preparación del próximo consejo (ver RENDERER_PREPARABLE).
+        self._preparando = threading.Lock()
+        self._ultimo_fijo = None
+        self._preparar_lento = 0
 
     def peticion(self, ruta, cuerpo=None, timeout=120.0, modelo=None):
         """Hace la petición y devuelve la respuesta abierta. Traduce los errores a ErrorIA."""
@@ -97,17 +117,26 @@ class ClienteOllama:
         datos = self.json("/api/tags", timeout=5.0)
         return [m.get("name") or m.get("model") for m in datos.get("models", [])]
 
-    def piensa(self, modelo):
-        """Si el modelo tiene modo de razonamiento (en ese caso viene encendido por defecto)."""
+    def _info(self, modelo):
+        """{"piensa": bool, "renderer": str o None} del modelo, de /api/show; {} si no se pudo saber."""
         if modelo not in self._capacidades:
             try:
                 datos = self.json("/api/show", {"model": modelo}, timeout=10.0, modelo=modelo)
-                self._capacidades[modelo] = "thinking" in (datos.get("capabilities") or [])
+                self._capacidades[modelo] = {"piensa": "thinking" in (datos.get("capabilities") or []),
+                                             "renderer": datos.get("renderer")}
             except ErrorIA as e:
                 if e.tipo == "ollama":
                     raise  # Ollama cerrado: no tiene sentido intentar la consulta
-                return False  # si no se puede saber, no se manda el parámetro
+                return {}  # si no se puede saber, se vuelve a preguntar la próxima vez
         return self._capacidades[modelo]
+
+    def piensa(self, modelo):
+        """Si el modelo tiene modo de razonamiento (en ese caso viene encendido por defecto)."""
+        return self._info(modelo).get("piensa", False)
+
+    def renderer(self, modelo):
+        """Cómo arma Ollama el chat de ese modelo ("qwen3.5" para la familia Qwen 3.5), o None."""
+        return self._info(modelo).get("renderer")
 
 
 def _error_de(e):
@@ -182,7 +211,47 @@ def consultar_coach(cliente, modelo, esfuerzo, resumen, motivo, nota, consejo_an
     texto = _limpiar(datos.get("message", {}).get("content", ""))
     if not texto:
         raise ErrorIA("El modelo local devolvió una respuesta vacía.")
+    preparar_coach(cliente, modelo, system_coach(aram), contenido)
     return texto, _uso(modelo, datos)
+
+
+def preparar_coach(cliente, modelo, system, contenido):
+    """Deja a Ollama listo para el próximo consejo, en un hilo aparte (ver RENDERER_PREPARABLE). No hace nada con
+    otros modelos, si ya se está preparando o si dejó de servir."""
+    fijo = parte_fija(contenido)
+    if (not fijo or cliente._preparar_lento >= PREPARAR_FALLOS or cliente.renderer(modelo) != RENDERER_PREPARABLE
+            or not cliente._preparando.acquire(blocking=False)):
+        return
+    threading.Thread(target=_preparar, args=(cliente, modelo, system, fijo), daemon=True, name="preparar").start()
+
+
+def _preparar(cliente, modelo, system, fijo):
+    try:
+        # Igual que arma Ollama el chat de Qwen 3.5 (comprobado token a token), pero cortado donde empieza lo que
+        # cambia: sin el fin del mensaje ni el comienzo de la respuesta.
+        prompt = f"<|im_start|>system\n{system}<|im_end|>\n<|im_start|>user\n{fijo}"
+        datos = cliente.json("/api/generate", {"model": modelo, "prompt": prompt, "raw": True, "stream": False,
+                                               "keep_alive": MANTENER_CARGADO,
+                                               "options": {"num_ctx": CONTEXTO, "num_predict": 1}},
+                             timeout=120.0, modelo=modelo)
+        leer = (datos.get("prompt_eval_duration") or 0) / 1e9  # sin la espera en la cola de Ollama
+        igual = cliente._ultimo_fijo == (modelo, system, fijo)
+        cliente._ultimo_fijo = (modelo, system, fijo)
+        if not igual:
+            log.info("Consejos: preparé lo que no cambia para los próximos (%s tokens) en %.1f s",
+                     datos.get("prompt_eval_count", "?"), leer)
+        elif leer <= PREPARAR_LENTO_SEG:
+            cliente._preparar_lento = 0
+        else:
+            cliente._preparar_lento += 1
+            if cliente._preparar_lento >= PREPARAR_FALLOS:
+                log.warning("Consejos: Ollama no retoma lo preparado (%.1f s cada vez); dejo de prepararlo", leer)
+    except ErrorIA as e:
+        log.warning("Consejos: no pude preparar el próximo: %s", e)
+    except Exception:
+        log.exception("Consejos: error al preparar el próximo")
+    finally:
+        cliente._preparando.release()
 
 
 def chatear(cliente, modelo, esfuerzo, mensajes, al_texto):
